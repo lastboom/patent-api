@@ -1,0 +1,50 @@
+project_rules:
+  - rule: "项目结构采用轻量级传统 MVC，入口文件放置在项目根目录"
+    example: |
+      your-project/
+      ├── main.go
+      ├── controllers/
+      ├── models/
+      ├── routes/
+      ├── views/
+      ├── internal/
+      ├── pkg/
+      ├── scripts/
+      ├── docs/
+      ├── .env
+      └── .cursor.yml
+  - rule: "controllers 只处理请求参数与响应逻辑，不写具体业务"
+    example: |
+      func GetUser(c *gin.Context) {
+          id := c.Param("id")
+          user, err := service.GetUserByID(id)
+          ...
+      }
+  - rule: "models 定义数据库结构与基础方法（GORM 或 SQL）"
+    example: |
+      type User struct {
+          ID    uint
+          Name  string
+      }
+  - rule: "业务逻辑封装在 internal/service 下，供 controller 调用"
+    example: |
+      func GetUserByID(id string) (*User, error) {
+          return db.FindByID(id)
+      }
+  - rule: "所有路由统一写在 routes/router.go 中，注册到 Gin 引擎"
+    example: |
+      func SetupRouter() *gin.Engine {
+          r := gin.Default()
+          r.GET("/user/:id", controller.GetUser)
+          return r
+      }
+  - rule: "日志、工具类等通用组件放置在 pkg/ 下"
+    example: |
+      pkg/
+        └── logger/
+            └── zap.go
+  - rule: "敏感信息统一通过 .env 加载，勿写死在代码中"
+  - rule: "提交信息遵循 Conventional Commits 规范"
+    example: |
+      feat: 新增用户注册接口
+      fix: 修复 token 校验失败 bug

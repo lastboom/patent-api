@@ -1,0 +1,53 @@
+# 编译后的二进制文件
+patent-api
+patent-api.exe
+
+# 依赖目录
+vendor/
+tests/
+uploads/
+output/
+tests/scripts/scripts/
+
+# Go工作空间文件
+go.work
+
+# 环境变量文件
+.env
+*.env.local
+*.env.production
+
+# 日志文件
+*.log
+*.sh
+*.jpg
+*.mp4
+*.pdf
+*.txt
+*.py
+
+# 上传的文件
+uploads/*/
+!uploads/.gitkeep
+
+# IDE文件
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 操作系统文件
+.DS_Store
+Thumbs.db
+
+# 临时文件
+*.tmp
+*.temp
+
+# 测试覆盖率文件
+*.out
+coverage.html
+
+# Docker相关
+.dockerignore 

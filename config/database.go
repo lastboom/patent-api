@@ -4,9 +4,12 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"path/filepath"
 	"time"
 
+	"github.com/joho/godotenv"
 	"gorm.io/driver/mysql"
+	"gorm.io/driver/sqlite"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
 
@@ -15,21 +18,52 @@ import (
 
 var DB *gorm.DB
 
+// DatabaseConfig 数据库配置
+type DatabaseConfig struct {
+	UseSQLite      bool   `json:"use_sqlite"`
+	SQLitePassword string `json:"sqlite_password"`
+	SQLiteFile     string `json:"sqlite_file"`
+	MySQLHost      string `json:"mysql_host"`
+	MySQLPort      string `json:"mysql_port"`
+	MySQLUser      string `json:"mysql_user"`
+	MySQLPassword  string `json:"mysql_password"`
+	MySQLDatabase  string `json:"mysql_database"`
+}
+
+// init 初始化时加载.env文件
+func init() {
+	// 尝试加载.env文件，如果不存在也不报错
+	if err := godotenv.Load(); err != nil {
+		log.Printf("未找到.env文件，使用默认配置: %v", err)
+	}
+}
+
+// GetDatabaseConfig 获取数据库配置
+func GetDatabaseConfig() *DatabaseConfig {
+	// 优先使用环境变量配置
+	config := &DatabaseConfig{
+		UseSQLite:      getEnvBool("USE_SQLITE", true), // 默认使用SQLite
+		SQLitePassword: getEnv("SQLITE_PASSWORD", ""),
+		SQLiteFile:     getEnv("SQLITE_FILE", "patent.db"),
+		MySQLHost:      getEnv("DB_HOST", "127.0.0.1"),
+		MySQLPort:      getEnv("DB_PORT", "3306"),
+		MySQLUser:      getEnv("DB_USER", "root"),
+		MySQLPassword:  getEnv("DB_PASSWORD", ""),
+		MySQLDatabase:  getEnv("DB_NAME", "patents"),
+	}
+
+	return config
+}
+
 // InitDB 初始化数据库连接
 func InitDB() (*gorm.DB, error) {
-	// 从环境变量读取数据库配置
-	dbHost := getEnv("DB_HOST", "127.0.0.1")
-	dbPort := getEnv("DB_PORT", "3306")
-	dbUser := getEnv("DB_USER", "root")
-	dbPassword := getEnv("DB_PASSWORD", "A100s200")
-	dbName := getEnv("DB_NAME", "patents")
+	config := GetDatabaseConfig()
 
-	// 构建DSN
-	dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
-		dbUser, dbPassword, dbHost, dbPort, dbName)
+	var db *gorm.DB
+	var err error
 
 	// 设置GORM配置
-	config := &gorm.Config{
+	gormConfig := &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
 		NowFunc: func() time.Time {
 			return time.Now().UTC()
@@ -38,10 +72,35 @@ func InitDB() (*gorm.DB, error) {
 		DisableForeignKeyConstraintWhenMigrating: true,
 	}
 
-	// 连接数据库
-	db, err := gorm.Open(mysql.Open(dsn), config)
-	if err != nil {
-		return nil, fmt.Errorf("连接数据库失败: %v", err)
+	if config.UseSQLite {
+		// 使用SQLite数据库
+		dsn := config.SQLiteFile
+		if config.SQLitePassword != "" {
+			dsn += "?_auth&_auth_user=admin&_auth_pass=" + config.SQLitePassword + "&_auth_crypt=SHA256"
+		}
+
+		// 确保SQLite文件目录存在
+		if dir := filepath.Dir(config.SQLiteFile); dir != "." {
+			if err := os.MkdirAll(dir, 0755); err != nil {
+				return nil, fmt.Errorf("创建SQLite目录失败: %v", err)
+			}
+		}
+
+		db, err = gorm.Open(sqlite.Open(dsn), gormConfig)
+		if err != nil {
+			return nil, fmt.Errorf("连接SQLite数据库失败: %v", err)
+		}
+		log.Printf("✅ SQLite数据库连接成功: %s", config.SQLiteFile)
+	} else {
+		// 使用MySQL数据库
+		dsn := fmt.Sprintf("%s:%s@tcp(%s:%s)/%s?charset=utf8mb4&parseTime=True&loc=Local",
+			config.MySQLUser, config.MySQLPassword, config.MySQLHost, config.MySQLPort, config.MySQLDatabase)
+
+		db, err = gorm.Open(mysql.Open(dsn), gormConfig)
+		if err != nil {
+			return nil, fmt.Errorf("连接MySQL数据库失败: %v", err)
+		}
+		log.Printf("✅ MySQL数据库连接成功: %s:%s/%s", config.MySQLHost, config.MySQLPort, config.MySQLDatabase)
 	}
 
 	// 获取底层sql.DB对象并配置连接池
@@ -61,7 +120,6 @@ func InitDB() (*gorm.DB, error) {
 	}
 
 	DB = db
-	log.Println("✅ 数据库连接成功")
 
 	// 自动迁移数据库表
 	if err := autoMigrate(db); err != nil {
@@ -125,6 +183,14 @@ func CloseDB() error {
 func getEnv(key, defaultValue string) string {
 	if value := os.Getenv(key); value != "" {
 		return value
+	}
+	return defaultValue
+}
+
+// getEnvBool 获取布尔类型环境变量
+func getEnvBool(key string, defaultValue bool) bool {
+	if value := os.Getenv(key); value != "" {
+		return value == "true" || value == "1"
 	}
 	return defaultValue
 }

@@ -457,7 +457,7 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 		QIANMINGXX:        listData.TongzhiInfo.Qianmingxx.Qianmingxx,
 		XIAZAIRQ:          now.Format("20060102"),
 		XIAZAICS:          "1",
-		ZHUANGTAI:         "normal",
+		ZHUANGTAI:         "待处理",
 		SHIFOUSC:          "0",
 		DaoChuZT:          "pending",
 		NEIBUBH:           listData.TongzhiInfo.Shuxingxx.Neibubh,
@@ -477,19 +477,25 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 	}
 	p.stats.TotalNotices++
 
+	// 扫描并保存附件
+	if err := p.scanAndSaveAttachments(listData.Tongzhisid, listData.TongzhiInfo.Shuxingxx.Tongzhisbm); err != nil {
+		log.Printf("⚠️  附件扫描失败 (通知书ID: %s): %v", listData.Tongzhisid, err)
+	}
+
 	return nil
 }
 
 // handleNoticeUpsert 处理通知书的插入或更新逻辑
 func (p *PatentParser) handleNoticeUpsert(notice *model.PatentNotice) error {
 	var existingNotice model.PatentNotice
-	result := p.db.Where("tongzhisbh = ? AND tongzhismc = ?", notice.TONGZHISBH, notice.TONGZHISMC).First(&existingNotice)
+	// 使用通知书ID作为唯一标识，因为每个通知书ID都是唯一的
+	result := p.db.Where("tongzhisid = ?", notice.TONGZHISID).First(&existingNotice)
 
 	if result.Error == nil {
-		// 找到了相同编号且相同类型的记录，执行更新操作
+		// 找到了相同ID的记录，执行更新操作
 		return p.updateExistingNotice(notice, &existingNotice)
 	} else if result.Error == gorm.ErrRecordNotFound {
-		// 没有找到相同编号和类型的记录，执行插入操作
+		// 没有找到相同ID的记录，执行插入操作
 		return p.insertNewNotice(notice)
 	} else {
 		// 数据库查询出错
@@ -544,4 +550,126 @@ func (p *PatentParser) insertNewNotice(notice *model.PatentNotice) error {
 
 	log.Printf("✅ 成功插入通知书记录 ID: %d", notice.ID)
 	return nil
+}
+
+// scanAndSaveAttachments 根据已知规律直接验证附件文件
+func (p *PatentParser) scanAndSaveAttachments(tongzhisid, tongzhisbh string) error {
+	log.Printf("🔍 开始验证附件 - 通知书ID: %s, 编号: %s", tongzhisid, tongzhisbh)
+
+	baseDir := "uploads/extracted"
+	var pdfFiles, tifFiles []string
+
+	// 首先找到时间戳目录
+	timestampDirs, err := filepath.Glob(filepath.Join(baseDir, "*"))
+	if err != nil {
+		log.Printf("扫描时间戳目录失败: %v", err)
+		return nil
+	}
+
+	for _, timestampDir := range timestampDirs {
+		if info, err := os.Stat(timestampDir); err == nil && info.IsDir() {
+			// 1. 验证TIF文件 - 规律: timestamp/GA000174073871/GA000174073871/GA000174073871/000001.tif
+			tifBasePath := filepath.Join(timestampDir, tongzhisid, tongzhisid, tongzhisid)
+			if _, err := os.Stat(tifBasePath); err == nil {
+				// 检查常见的TIF文件名
+				tifFileNames := []string{"000001.tif", "000002.tif", "000003.tif", "000004.tif", "000005.tif"}
+				for _, fileName := range tifFileNames {
+					tifPath := filepath.Join(tifBasePath, fileName)
+					if _, err := os.Stat(tifPath); err == nil {
+						log.Printf("✅ 找到TIF文件: %s", tifPath)
+						tifFiles = append(tifFiles, tifPath)
+					}
+				}
+			}
+
+			// 2. 验证PDF文件 - 规律: timestamp/1465214RM56E4B93CA/1465214RM56E4B93/1465214RM56E4B93/1465214RM56E4B93.pdf
+			// 尝试不同的CA后缀组合
+			possibleCASuffixes := []string{"CA", "CB", "CC", "CD", "CE"}
+			for _, suffix := range possibleCASuffixes {
+				caDir := tongzhisid + suffix
+				pdfBasePath := filepath.Join(timestampDir, caDir, tongzhisid, tongzhisid)
+				pdfFilePath := filepath.Join(pdfBasePath, tongzhisid+".pdf")
+
+				if _, err := os.Stat(pdfFilePath); err == nil {
+					log.Printf("✅ 找到PDF文件: %s", pdfFilePath)
+					pdfFiles = append(pdfFiles, pdfFilePath)
+				}
+			}
+		}
+	}
+
+	log.Printf("📊 验证结果 - PDF文件: %d, TIF文件: %d", len(pdfFiles), len(tifFiles))
+
+	// 保存附件记录到数据库
+	attachmentCount := 0
+
+	// 保存TIF文件
+	for i, tifPath := range tifFiles {
+		attachment := &model.PatentAttachment{
+			FUJIANBH:     fmt.Sprintf("%s_TIF_%d", tongzhisid, i+1), // 使用通知书ID作为附件编号
+			TONGZHISID:   tongzhisid,                                // 使用TONGZHISID作为主要关联键
+			TONGZHISBH:   tongzhisbh,                                // 保留编号用于显示
+			WENJIANLX:    "IMAGE",
+			FUJIANLX:     ".tif",
+			FUJIANMC:     fmt.Sprintf("通知书图片%d", i+1),
+			WENJIANBH:    filepath.Base(tifPath),
+			FilePath:     tifPath,
+			RelativePath: strings.TrimPrefix(tifPath, "uploads/extracted/"),
+			FileExists:   true,
+			FUJIANDX:     fmt.Sprintf("%d", p.getFileSize(tifPath)),
+			CreatedAt:    time.Now(),
+			UpdatedAt:    time.Now(),
+		}
+
+		if err := p.db.Create(attachment).Error; err != nil {
+			log.Printf("保存TIF附件失败: %v", err)
+		} else {
+			attachmentCount++
+		}
+	}
+
+	// 保存PDF文件
+	for i, pdfPath := range pdfFiles {
+		attachment := &model.PatentAttachment{
+			FUJIANBH:     fmt.Sprintf("%s_PDF_%d", tongzhisid, i+1), // 使用通知书ID作为附件编号
+			TONGZHISID:   tongzhisid,                                // 使用TONGZHISID作为主要关联键
+			TONGZHISBH:   tongzhisbh,                                // 保留编号用于显示
+			WENJIANLX:    "DOCUMENT",
+			FUJIANLX:     ".pdf",
+			FUJIANMC:     fmt.Sprintf("专利证书%d", i+1),
+			WENJIANBH:    filepath.Base(pdfPath),
+			FilePath:     pdfPath,
+			RelativePath: strings.TrimPrefix(pdfPath, "uploads/extracted/"),
+			FileExists:   true,
+			FUJIANDX:     fmt.Sprintf("%d", p.getFileSize(pdfPath)),
+			CreatedAt:    time.Now(),
+			UpdatedAt:    time.Now(),
+		}
+
+		if err := p.db.Create(attachment).Error; err != nil {
+			log.Printf("保存PDF附件失败: %v", err)
+		} else {
+			attachmentCount++
+		}
+	}
+
+	if attachmentCount > 0 {
+		log.Printf("✅ 成功保存 %d 个附件 (通知书: %s)", attachmentCount, tongzhisbh)
+		p.stats.TotalAttachments += attachmentCount
+	}
+
+	return nil
+}
+
+// getFileSize 获取文件大小
+func (p *PatentParser) getFileSize(filePath string) int64 {
+	if info, err := os.Stat(filePath); err == nil {
+		return info.Size()
+	}
+	return 0
+}
+
+// TestScanAttachments 公开的测试方法，用于测试附件扫描
+func (p *PatentParser) TestScanAttachments(tongzhisid, tongzhisbh string) error {
+	return p.scanAndSaveAttachments(tongzhisid, tongzhisbh)
 }

@@ -109,10 +109,31 @@ func (d *NoticeDAO) GetNoticeByTongzhisbh(tongzhisbh string) (*model.PatentNotic
 	return &notice, nil
 }
 
-// GetNoticeAttachments 获取通知书附件
+// GetNoticeByTongzhisid 根据通知书ID获取通知书
+func (d *NoticeDAO) GetNoticeByTongzhisid(tongzhisid string) (*model.PatentNotice, error) {
+	var notice model.PatentNotice
+	if err := d.db.Where("tongzhisid = ?", tongzhisid).First(&notice).Error; err != nil {
+		if err == gorm.ErrRecordNotFound {
+			return nil, fmt.Errorf("通知书不存在")
+		}
+		return nil, fmt.Errorf("查询通知书失败: %v", err)
+	}
+	return &notice, nil
+}
+
+// GetNoticeAttachments 获取通知书附件（通过编号）
 func (d *NoticeDAO) GetNoticeAttachments(tongzhisbh string) ([]model.PatentAttachment, error) {
 	var attachments []model.PatentAttachment
 	if err := d.db.Where("tongzhisbh = ?", tongzhisbh).Find(&attachments).Error; err != nil {
+		return nil, fmt.Errorf("查询通知书附件失败: %v", err)
+	}
+	return attachments, nil
+}
+
+// GetNoticeAttachmentsByTongzhisid 获取通知书附件（通过通知书ID）
+func (d *NoticeDAO) GetNoticeAttachmentsByTongzhisid(tongzhisid string) ([]model.PatentAttachment, error) {
+	var attachments []model.PatentAttachment
+	if err := d.db.Where("tongzhisid = ?", tongzhisid).Find(&attachments).Error; err != nil {
 		return nil, fmt.Errorf("查询通知书附件失败: %v", err)
 	}
 	return attachments, nil

@@ -16,10 +16,10 @@ const (
 // PatentNotice 专利通知书信息表 (统一的通知书表)
 type PatentNotice struct {
 	ID          uint       `gorm:"primaryKey;autoIncrement"`
-	TONGZHISBH  string     `gorm:"column:tongzhisbh;uniqueIndex;size:100;comment:通知书编号"` // 主键，对应数据库
-	TONGZHISID  string     `gorm:"column:tongzhisid;index;size:100;comment:通知书ID"`       // 从XML获取
-	TONGZHISDM  string     `gorm:"column:tongzhisdm;size:50;comment:通知书代码"`              // 对应数据库字段
-	TONGZHISMC  string     `gorm:"column:tongzhismc;size:255;comment:通知书名称"`             // 对应数据库字段
+	TONGZHISBH  string     `gorm:"column:tongzhisbh;index;size:100;comment:通知书编号"` // 通知书编号，允许重复
+	TONGZHISID  string     `gorm:"column:tongzhisid;index;size:100;comment:通知书ID"` // 从XML获取
+	TONGZHISDM  string     `gorm:"column:tongzhisdm;size:50;comment:通知书代码"`        // 对应数据库字段
+	TONGZHISMC  string     `gorm:"column:tongzhismc;size:255;comment:通知书名称"`       // 对应数据库字段
 	FAMINGMC    string     `gorm:"column:famingmc;size:500;comment:发明名称"`
 	FAWENXLH    string     `gorm:"column:fawenxlh;size:100;comment:发文序列号"`
 	SHENQINGBH  string     `gorm:"column:shenqingbh;size:100;comment:申请编号"` // 申请号
@@ -60,7 +60,8 @@ func (PatentNotice) TableName() string {
 type PatentAttachment struct {
 	ID           uint   `gorm:"primaryKey;autoIncrement"`
 	FUJIANBH     string `gorm:"column:fujianbh;uniqueIndex;size:255;comment:附件编号"` // 主键，对应数据库
-	TONGZHISBH   string `gorm:"column:tongzhisbh;index;size:100;comment:通知书编号"`    // 外键关联PatentNotice
+	TONGZHISID   string `gorm:"column:tongzhisid;index;size:100;comment:通知书ID"`    // 外键关联PatentNotice，使用TONGZHISID作为唯一标识
+	TONGZHISBH   string `gorm:"column:tongzhisbh;index;size:100;comment:通知书编号"`    // 保留编号字段用于显示
 	WENJIANLX    string `gorm:"column:wenjianlx;size:50;comment:文件类型"`
 	FUJIANLX     string `gorm:"column:fujianlx;size:50;comment:附件类型"`
 	FUJIANMC     string `gorm:"column:fujianmc;size:500;comment:附件名称"`

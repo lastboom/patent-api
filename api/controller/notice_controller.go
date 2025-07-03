@@ -48,12 +48,7 @@ func (c *NoticeController) UploadZip(w http.ResponseWriter, r *http.Request) {
 	defer file.Close()
 
 	// 调用服务层
-	req := &service.UploadRequest{
-		File:   file,
-		Header: header,
-	}
-
-	result, err := c.noticeService.UploadZipFile(req)
+	result, err := c.noticeService.UploadZipFile(file, header)
 	if err != nil {
 		c.HandleError(w, err, "上传文件失败")
 		return
@@ -129,7 +124,7 @@ func (c *NoticeController) GetNoticeDetail(w http.ResponseWriter, r *http.Reques
 	}
 
 	// 调用服务层
-	result, err := c.noticeService.GetNoticeDetail(uint(id))
+	result, err := c.noticeService.GetNoticeDetailByID(uint(id))
 	if err != nil {
 		c.HandleError(w, err, "获取通知书详情失败")
 		return
@@ -200,7 +195,7 @@ func (c *NoticeController) UpdateNoticeStatus(w http.ResponseWriter, r *http.Req
 	}
 
 	// 调用服务层
-	if err := c.noticeService.UpdateNoticeStatus(req.ID, req.Status); err != nil {
+	if err := c.noticeService.UpdateNoticeStatusByID(req.ID, req.Status); err != nil {
 		c.HandleError(w, err, "更新通知书状态失败")
 		return
 	}
@@ -233,7 +228,7 @@ func (c *NoticeController) DeleteNotice(w http.ResponseWriter, r *http.Request) 
 	}
 
 	// 调用服务层
-	if err := c.noticeService.DeleteNotice(req.ID); err != nil {
+	if err := c.noticeService.DeleteNoticeByID(req.ID); err != nil {
 		c.HandleError(w, err, "删除通知书失败")
 		return
 	}

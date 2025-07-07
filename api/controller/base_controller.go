@@ -29,10 +29,10 @@ func (bc *BaseController) ParsePageParams(r *http.Request) PageParams {
 		page = 1
 	}
 	if pageSize <= 0 {
-		pageSize = 10
+		pageSize = 20 // 增加默认分页大小从10到20
 	}
-	if pageSize > 100 {
-		pageSize = 100 // 限制最大页大小
+	if pageSize > 1000 {
+		pageSize = 1000 // 增加最大页大小从100到1000
 	}
 
 	return PageParams{

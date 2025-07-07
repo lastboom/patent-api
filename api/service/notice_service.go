@@ -899,3 +899,8 @@ func (s *NoticeService) UpdateNoticeStatusByID(id uint, status string) error {
 func (s *NoticeService) DeleteNoticeByID(id uint) error {
 	return s.noticeDAO.DeleteNotice(id)
 }
+
+// GetNoticeListWithDetails 获取通知书列表（包含详细信息、附件、XML文件信息，英文字段）
+func (s *NoticeService) GetNoticeListWithDetails(query *dao.NoticeListQuery) (*dao.NoticeListResultEN, error) {
+	return s.noticeDAO.GetNoticeListWithDetails(query)
+}

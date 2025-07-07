@@ -133,12 +133,13 @@ func InitDB() (*gorm.DB, error) {
 func autoMigrate(db *gorm.DB) error {
 	log.Println("🔄 开始数据库表迁移...")
 
-	// 迁移所有模型 - 对应数据库的10个表
+	// 迁移所有模型 - 对应数据库的23个表（增加5个用户认证表）
 	err := db.AutoMigrate(
 		// 核心通知书相关表 (统一版本)
 		&model.PatentNotice{},     // patent_notices
 		&model.PatentAttachment{}, // patent_attachments
 		&model.NoticeDetail{},     // notice_details
+		&model.XMLFileInfo{},      // xml_file_infos
 
 		// 费用相关表
 		&model.PatentFeeRecord{},   // patent_fee_records
@@ -150,12 +151,28 @@ func autoMigrate(db *gorm.DB) error {
 		&model.PatentAgent{},     // patent_agents
 		&model.PatentBusiness{},  // patent_business
 		&model.PatentMediaFile{}, // patent_media_files
+
+		// 通知模块相关表 (新增7个表)
+		&model.NotificationTemplate{},     // notification_templates
+		&model.NotificationConfig{},       // notification_configs
+		&model.NotificationRule{},         // notification_rules
+		&model.NotificationRecord{},       // notification_records
+		&model.NotificationSubscription{}, // notification_subscriptions
+		&model.NotificationQueue{},        // notification_queue
+		&model.NotificationStatistics{},   // notification_statistics
+
+		// 用户认证相关表 (新增5个表)
+		&model.User{},           // users
+		&model.UserSession{},    // user_sessions
+		&model.UserLoginLog{},   // user_login_logs
+		&model.Permission{},     // permissions
+		&model.RolePermission{}, // role_permissions
 	)
 	if err != nil {
 		return err
 	}
 
-	log.Println("✅ 数据库表迁移完成 - 共迁移10个表")
+	log.Println("✅ 数据库表迁移完成 - 共迁移23个表（包含7个通知模块表和5个认证表）")
 	return nil
 }
 

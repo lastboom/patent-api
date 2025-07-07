@@ -33,6 +33,54 @@ const (
 	FeeStatusExpired FeeStatus = "失效"
 )
 
+// NotificationType 通知类型
+type NotificationType string
+
+const (
+	NotificationTypeEmail    NotificationType = "email"    // 邮件通知
+	NotificationTypeSMS      NotificationType = "sms"      // 短信通知
+	NotificationTypeWechat   NotificationType = "wechat"   // 微信通知
+	NotificationTypeSystem   NotificationType = "system"   // 系统通知
+	NotificationTypePhone    NotificationType = "phone"    // 电话通知
+	NotificationTypeMail     NotificationType = "mail"     // 邮寄通知
+	NotificationTypeWebhook  NotificationType = "webhook"  // Webhook通知
+	NotificationTypeDingTalk NotificationType = "dingtalk" // 钉钉通知
+	NotificationTypeTelegram NotificationType = "telegram" // Telegram通知
+	NotificationTypePush     NotificationType = "push"     // 推送通知
+)
+
+// NotificationStatus 通知状态
+type NotificationStatus string
+
+const (
+	NotificationStatusPending NotificationStatus = "pending" // 待发送
+	NotificationStatusSent    NotificationStatus = "sent"    // 已发送
+	NotificationStatusFailed  NotificationStatus = "failed"  // 发送失败
+	NotificationStatusRead    NotificationStatus = "read"    // 已读
+	NotificationStatusExpired NotificationStatus = "expired" // 已过期
+)
+
+// NotificationPriority 通知优先级
+type NotificationPriority string
+
+const (
+	NotificationPriorityLow      NotificationPriority = "low"      // 低优先级
+	NotificationPriorityNormal   NotificationPriority = "normal"   // 普通优先级
+	NotificationPriorityHigh     NotificationPriority = "high"     // 高优先级
+	NotificationPriorityUrgent   NotificationPriority = "urgent"   // 紧急
+	NotificationPriorityCritical NotificationPriority = "critical" // 危急
+)
+
+// ReminderTrigger 提醒触发条件
+type ReminderTrigger string
+
+const (
+	ReminderTriggerManual    ReminderTrigger = "manual"    // 手动触发
+	ReminderTriggerScheduled ReminderTrigger = "scheduled" // 定时触发
+	ReminderTriggerCondition ReminderTrigger = "condition" // 条件触发
+	ReminderTriggerImmediate ReminderTrigger = "immediate" // 立即触发
+)
+
 // PatentFeeRecord 专利费用记录表
 type PatentFeeRecord struct {
 	ID               uint       `gorm:"primaryKey;autoIncrement" json:"id"`
@@ -60,11 +108,21 @@ func (PatentFeeRecord) TableName() string {
 
 // FeeCalculationRule 费用计算规则
 type FeeCalculationRule struct {
-	PatentType  PatentType
-	StartYear   int     // 起始年度
-	EndYear     int     // 结束年度
-	FeeAmount   float64 // 费用金额
-	Description string  // 规则描述
+	ID          uint      `gorm:"primaryKey;autoIncrement" json:"id"`
+	RuleName    string    `gorm:"column:rule_name;size:255;comment:规则名称" json:"rule_name"`
+	PatentType  string    `gorm:"column:patent_type;size:50;comment:专利类型" json:"patent_type"`
+	FeeType     string    `gorm:"column:fee_type;size:50;comment:费用类型" json:"fee_type"`
+	StartYear   int       `gorm:"column:start_year;comment:起始年度" json:"start_year"`
+	EndYear     int       `gorm:"column:end_year;comment:结束年度" json:"end_year"`
+	FeeAmount   float64   `gorm:"column:fee_amount;type:decimal(10,2);comment:费用金额" json:"fee_amount"`
+	Description string    `gorm:"column:description;type:text;comment:规则描述" json:"description"`
+	IsActive    bool      `gorm:"column:is_active;default:true;comment:是否有效" json:"is_active"`
+	CreatedAt   time.Time `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt   time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (FeeCalculationRule) TableName() string {
+	return "fee_calculation_rules"
 }
 
 // PatentFeeSchedule 专利费用缴费计划
@@ -86,20 +144,172 @@ func (PatentFeeSchedule) TableName() string {
 	return "patent_fee_schedules"
 }
 
-// FeeReminder 缴费提醒记录
+// FeeReminder 缴费提醒记录（扩展版）
 type FeeReminder struct {
-	ID              uint       `gorm:"primaryKey;autoIncrement"`
-	SHENQINGBH      string     `gorm:"column:shenqingbh;index;size:100;comment:申请号"`
-	FeeRecordID     uint       `gorm:"column:fee_record_id;comment:费用记录ID"`
-	ReminderType    string     `gorm:"column:reminder_type;size:50;comment:提醒类型"`
-	ReminderDate    time.Time  `gorm:"column:reminder_date;comment:提醒日期"`
-	IsSent          bool       `gorm:"column:is_sent;default:false;comment:是否已发送"`
-	SentDate        *time.Time `gorm:"column:sent_date;comment:发送日期"`
-	ReminderContent string     `gorm:"column:reminder_content;type:text;comment:提醒内容"`
-	CreatedAt       time.Time  `gorm:"autoCreateTime"`
-	UpdatedAt       time.Time  `gorm:"autoUpdateTime"`
+	ID              uint       `gorm:"primaryKey;autoIncrement" json:"id"`
+	SHENQINGBH      string     `gorm:"column:shenqingbh;index;size:100;comment:申请号" json:"shenqingbh"`
+	FeeRecordID     uint       `gorm:"column:fee_record_id;comment:费用记录ID" json:"fee_record_id"`
+	ReminderType    string     `gorm:"column:reminder_type;size:50;comment:提醒类型" json:"reminder_type"`
+	ReminderDate    time.Time  `gorm:"column:reminder_date;comment:提醒日期" json:"reminder_date"`
+	IsSent          bool       `gorm:"column:is_sent;default:false;comment:是否已发送" json:"is_sent"`
+	SentDate        *time.Time `gorm:"column:sent_date;comment:发送日期" json:"sent_date"`
+	ReminderContent string     `gorm:"column:reminder_content;type:text;comment:提醒内容" json:"reminder_content"`
+	CreatedAt       time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt       time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (FeeReminder) TableName() string {
 	return "fee_reminders"
+}
+
+// NotificationTemplate 通知模板
+type NotificationTemplate struct {
+	ID           uint             `gorm:"primaryKey;autoIncrement" json:"id"`
+	TemplateName string           `gorm:"column:template_name;size:100;not null;comment:模板名称" json:"template_name"`
+	TemplateCode string           `gorm:"column:template_code;size:50;uniqueIndex;not null;comment:模板代码" json:"template_code"`
+	Type         NotificationType `gorm:"column:type;size:20;not null;comment:通知类型" json:"type"`
+	Subject      string           `gorm:"column:subject;size:200;comment:通知主题" json:"subject"`
+	Content      string           `gorm:"column:content;type:text;not null;comment:通知内容模板" json:"content"`
+	Variables    string           `gorm:"column:variables;type:json;comment:模板变量说明" json:"variables"`
+	IsActive     bool             `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
+	Description  string           `gorm:"column:description;type:text;comment:模板描述" json:"description"`
+	CreatedBy    string           `gorm:"column:created_by;size:50;comment:创建人" json:"created_by"`
+	CreatedAt    time.Time        `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt    time.Time        `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationTemplate) TableName() string {
+	return "notification_templates"
+}
+
+// NotificationConfig 通知配置
+type NotificationConfig struct {
+	ID            uint             `gorm:"primaryKey;autoIncrement" json:"id"`
+	ConfigName    string           `gorm:"column:config_name;size:100;not null;comment:配置名称" json:"config_name"`
+	Type          NotificationType `gorm:"column:type;size:20;not null;comment:通知类型" json:"type"`
+	Provider      string           `gorm:"column:provider;size:50;comment:服务提供商" json:"provider"`
+	Settings      string           `gorm:"column:settings;type:json;comment:配置参数" json:"settings"`
+	IsDefault     bool             `gorm:"column:is_default;default:false;comment:是否默认配置" json:"is_default"`
+	IsActive      bool             `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
+	MaxRetries    int              `gorm:"column:max_retries;default:3;comment:最大重试次数" json:"max_retries"`
+	RetryInterval int              `gorm:"column:retry_interval;default:5;comment:重试间隔(分钟)" json:"retry_interval"`
+	RateLimit     int              `gorm:"column:rate_limit;default:100;comment:速率限制(每小时)" json:"rate_limit"`
+	CreatedAt     time.Time        `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt     time.Time        `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationConfig) TableName() string {
+	return "notification_configs"
+}
+
+// NotificationRule 通知规则
+type NotificationRule struct {
+	ID                uint                 `gorm:"primaryKey;autoIncrement" json:"id"`
+	RuleName          string               `gorm:"column:rule_name;size:100;not null;comment:规则名称" json:"rule_name"`
+	RuleCode          string               `gorm:"column:rule_code;size:50;uniqueIndex;not null;comment:规则代码" json:"rule_code"`
+	TriggerType       ReminderTrigger      `gorm:"column:trigger_type;size:20;not null;comment:触发类型" json:"trigger_type"`
+	TriggerCondition  string               `gorm:"column:trigger_condition;type:json;comment:触发条件" json:"trigger_condition"`
+	NotificationTypes string               `gorm:"column:notification_types;size:200;comment:通知类型列表" json:"notification_types"`
+	TemplateID        uint                 `gorm:"column:template_id;comment:通知模板ID" json:"template_id"`
+	Priority          NotificationPriority `gorm:"column:priority;size:20;default:'normal';comment:优先级" json:"priority"`
+	AdvanceDays       int                  `gorm:"column:advance_days;default:7;comment:提前天数" json:"advance_days"`
+	IsActive          bool                 `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
+	Description       string               `gorm:"column:description;type:text;comment:规则描述" json:"description"`
+	CreatedBy         string               `gorm:"column:created_by;size:50;comment:创建人" json:"created_by"`
+	CreatedAt         time.Time            `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt         time.Time            `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationRule) TableName() string {
+	return "notification_rules"
+}
+
+// NotificationRecord 通知记录
+type NotificationRecord struct {
+	ID            uint                 `gorm:"primaryKey;autoIncrement" json:"id"`
+	BatchID       string               `gorm:"column:batch_id;size:50;index;comment:批次ID" json:"batch_id"`
+	SHENQINGBH    string               `gorm:"column:shenqingbh;index;size:100;comment:申请号" json:"shenqingbh"`
+	FeeRecordID   uint                 `gorm:"column:fee_record_id;comment:费用记录ID" json:"fee_record_id"`
+	RuleID        uint                 `gorm:"column:rule_id;comment:通知规则ID" json:"rule_id"`
+	TemplateID    uint                 `gorm:"column:template_id;comment:通知模板ID" json:"template_id"`
+	Type          NotificationType     `gorm:"column:type;size:20;not null;comment:通知类型" json:"type"`
+	Priority      NotificationPriority `gorm:"column:priority;size:20;default:'normal';comment:优先级" json:"priority"`
+	Recipient     string               `gorm:"column:recipient;size:200;not null;comment:接收人" json:"recipient"`
+	Subject       string               `gorm:"column:subject;size:200;comment:通知主题" json:"subject"`
+	Content       string               `gorm:"column:content;type:text;not null;comment:通知内容" json:"content"`
+	Status        NotificationStatus   `gorm:"column:status;size:20;default:'pending';comment:通知状态" json:"status"`
+	ScheduledTime time.Time            `gorm:"column:scheduled_time;comment:计划发送时间" json:"scheduled_time"`
+	SentTime      *time.Time           `gorm:"column:sent_time;comment:实际发送时间" json:"sent_time"`
+	ReadTime      *time.Time           `gorm:"column:read_time;comment:阅读时间" json:"read_time"`
+	RetryCount    int                  `gorm:"column:retry_count;default:0;comment:重试次数" json:"retry_count"`
+	ErrorMessage  string               `gorm:"column:error_message;type:text;comment:错误信息" json:"error_message"`
+	ExternalID    string               `gorm:"column:external_id;size:100;comment:外部系统ID" json:"external_id"`
+	Metadata      string               `gorm:"column:metadata;type:json;comment:元数据" json:"metadata"`
+	CreatedAt     time.Time            `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt     time.Time            `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationRecord) TableName() string {
+	return "notification_records"
+}
+
+// NotificationSubscription 通知订阅
+type NotificationSubscription struct {
+	ID               uint             `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID           string           `gorm:"column:user_id;size:50;index;comment:用户ID" json:"user_id"`
+	SHENQINGBH       string           `gorm:"column:shenqingbh;index;size:100;comment:申请号" json:"shenqingbh"`
+	Type             NotificationType `gorm:"column:type;size:20;not null;comment:通知类型" json:"type"`
+	Endpoint         string           `gorm:"column:endpoint;size:200;not null;comment:通知端点" json:"endpoint"`
+	IsActive         bool             `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
+	AdvanceDays      int              `gorm:"column:advance_days;default:7;comment:提前天数" json:"advance_days"`
+	Preferences      string           `gorm:"column:preferences;type:json;comment:偏好设置" json:"preferences"`
+	VerificationCode string           `gorm:"column:verification_code;size:100;comment:验证码" json:"verification_code"`
+	IsVerified       bool             `gorm:"column:is_verified;default:false;comment:是否已验证" json:"is_verified"`
+	VerifiedAt       *time.Time       `gorm:"column:verified_at;comment:验证时间" json:"verified_at"`
+	CreatedAt        time.Time        `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt        time.Time        `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationSubscription) TableName() string {
+	return "notification_subscriptions"
+}
+
+// NotificationQueue 通知队列
+type NotificationQueue struct {
+	ID            uint                 `gorm:"primaryKey;autoIncrement" json:"id"`
+	RecordID      uint                 `gorm:"column:record_id;index;comment:通知记录ID" json:"record_id"`
+	Type          NotificationType     `gorm:"column:type;size:20;not null;comment:通知类型" json:"type"`
+	Priority      NotificationPriority `gorm:"column:priority;size:20;default:'normal';comment:优先级" json:"priority"`
+	Status        string               `gorm:"column:status;size:20;default:'queued';comment:队列状态" json:"status"`
+	ScheduledTime time.Time            `gorm:"column:scheduled_time;index;comment:计划执行时间" json:"scheduled_time"`
+	ProcessedTime *time.Time           `gorm:"column:processed_time;comment:处理时间" json:"processed_time"`
+	RetryCount    int                  `gorm:"column:retry_count;default:0;comment:重试次数" json:"retry_count"`
+	NextRetryTime *time.Time           `gorm:"column:next_retry_time;comment:下次重试时间" json:"next_retry_time"`
+	ErrorMessage  string               `gorm:"column:error_message;type:text;comment:错误信息" json:"error_message"`
+	CreatedAt     time.Time            `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt     time.Time            `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationQueue) TableName() string {
+	return "notification_queue"
+}
+
+// NotificationStatistics 通知统计
+type NotificationStatistics struct {
+	ID              uint             `gorm:"primaryKey;autoIncrement" json:"id"`
+	Date            time.Time        `gorm:"column:date;index;comment:统计日期" json:"date"`
+	Type            NotificationType `gorm:"column:type;size:20;comment:通知类型" json:"type"`
+	TotalSent       int              `gorm:"column:total_sent;default:0;comment:发送总数" json:"total_sent"`
+	TotalSuccess    int              `gorm:"column:total_success;default:0;comment:成功总数" json:"total_success"`
+	TotalFailed     int              `gorm:"column:total_failed;default:0;comment:失败总数" json:"total_failed"`
+	TotalRead       int              `gorm:"column:total_read;default:0;comment:阅读总数" json:"total_read"`
+	SuccessRate     float64          `gorm:"column:success_rate;type:decimal(5,2);default:0;comment:成功率" json:"success_rate"`
+	ReadRate        float64          `gorm:"column:read_rate;type:decimal(5,2);default:0;comment:阅读率" json:"read_rate"`
+	AvgDeliveryTime int              `gorm:"column:avg_delivery_time;default:0;comment:平均送达时间(秒)" json:"avg_delivery_time"`
+	CreatedAt       time.Time        `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt       time.Time        `gorm:"autoUpdateTime" json:"updated_at"`
+}
+
+func (NotificationStatistics) TableName() string {
+	return "notification_statistics"
 }

@@ -334,3 +334,114 @@ type PatentMediaFile struct {
 func (PatentMediaFile) TableName() string {
 	return "patent_media_files"
 }
+
+// 用户管理和认证相关模型
+
+// User 用户表
+type User struct {
+	ID          uint       `json:"id" gorm:"primaryKey"`
+	Username    string     `json:"username" gorm:"uniqueIndex;not null;size:50"`
+	Email       string     `json:"email" gorm:"uniqueIndex;not null;size:100"`
+	Password    string     `json:"-" gorm:"not null;size:255"` // 不在JSON中返回密码
+	RealName    string     `json:"real_name" gorm:"size:100"`
+	Phone       string     `json:"phone" gorm:"size:20"`
+	Role        UserRole   `json:"role" gorm:"not null;default:'user'"`
+	Status      UserStatus `json:"status" gorm:"not null;default:'active'"`
+	Avatar      string     `json:"avatar" gorm:"size:255"`
+	LastLoginAt *time.Time `json:"last_login_at"`
+	LastLoginIP string     `json:"last_login_ip" gorm:"size:45"`
+	CreatedAt   time.Time  `json:"created_at"`
+	UpdatedAt   time.Time  `json:"updated_at"`
+}
+
+// UserRole 用户角色枚举
+type UserRole string
+
+const (
+	RoleAdmin UserRole = "admin" // 超级管理员
+	RoleUser  UserRole = "user"  // 普通管理员
+)
+
+// UserStatus 用户状态枚举
+type UserStatus string
+
+const (
+	StatusActive   UserStatus = "active"   // 激活
+	StatusInactive UserStatus = "inactive" // 未激活
+	StatusBlocked  UserStatus = "blocked"  // 已封禁
+)
+
+// UserSession 用户会话表
+type UserSession struct {
+	ID        uint      `json:"id" gorm:"primaryKey"`
+	UserID    uint      `json:"user_id" gorm:"not null;index"`
+	Token     string    `json:"token" gorm:"uniqueIndex;not null;size:255"`
+	ExpiresAt time.Time `json:"expires_at" gorm:"not null"`
+	IPAddress string    `json:"ip_address" gorm:"size:45"`
+	UserAgent string    `json:"user_agent" gorm:"size:500"`
+	IsActive  bool      `json:"is_active" gorm:"default:true"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
+
+	// 关联
+	User User `json:"user" gorm:"foreignKey:UserID"`
+}
+
+// UserLoginLog 用户登录日志表
+type UserLoginLog struct {
+	ID         uint      `json:"id" gorm:"primaryKey"`
+	UserID     uint      `json:"user_id" gorm:"not null;index"`
+	Username   string    `json:"username" gorm:"size:50"`
+	IPAddress  string    `json:"ip_address" gorm:"size:45"`
+	UserAgent  string    `json:"user_agent" gorm:"size:500"`
+	LoginTime  time.Time `json:"login_time" gorm:"not null"`
+	Success    bool      `json:"success" gorm:"not null"`
+	FailReason string    `json:"fail_reason" gorm:"size:255"`
+	CreatedAt  time.Time `json:"created_at"`
+
+	// 关联
+	User User `json:"user" gorm:"foreignKey:UserID"`
+}
+
+// Permission 权限表
+type Permission struct {
+	ID          uint      `json:"id" gorm:"primaryKey"`
+	Name        string    `json:"name" gorm:"uniqueIndex;not null;size:100"`
+	Code        string    `json:"code" gorm:"uniqueIndex;not null;size:50"`
+	Description string    `json:"description" gorm:"size:255"`
+	Module      string    `json:"module" gorm:"size:50"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+// RolePermission 角色权限关联表
+type RolePermission struct {
+	ID           uint      `json:"id" gorm:"primaryKey"`
+	Role         UserRole  `json:"role" gorm:"not null"`
+	PermissionID uint      `json:"permission_id" gorm:"not null"`
+	CreatedAt    time.Time `json:"created_at"`
+
+	// 关联
+	Permission Permission `json:"permission" gorm:"foreignKey:PermissionID"`
+}
+
+// TableName 设置表名
+func (User) TableName() string {
+	return "users"
+}
+
+func (UserSession) TableName() string {
+	return "user_sessions"
+}
+
+func (UserLoginLog) TableName() string {
+	return "user_login_logs"
+}
+
+func (Permission) TableName() string {
+	return "permissions"
+}
+
+func (RolePermission) TableName() string {
+	return "role_permissions"
+}

@@ -34,6 +34,11 @@ test:
 	@echo "运行测试..."
 	go test ./...
 
+# 系统测试
+test-system:
+	@echo "运行系统测试..."
+	./scripts/test_system.sh
+
 # 清理编译文件
 clean:
 	@echo "清理编译文件..."
@@ -41,6 +46,16 @@ clean:
 	rm -f *.db
 	rm -rf uploads/*
 	rm -rf output/*
+
+# 清理数据库数据（保留数据库文件）
+clean-data:
+	@echo "清理数据库数据..."
+	@if [ -f patent-api ]; then \
+		echo "使用API清理数据库..."; \
+		curl -X POST http://localhost:8080/api/secure/files/cleanup -H "Content-Type: application/json" -d '{"temp_path":"all"}' || echo "API清理失败，请确保服务正在运行"; \
+	else \
+		echo "请先编译项目: make build"; \
+	fi
 
 # 创建发布包
 release: clean build
@@ -60,7 +75,9 @@ help:
 	@echo "  make run        - 运行API服务器（不重新编译）"
 	@echo "  make deps       - 安装Go依赖"
 	@echo "  make test       - 运行测试"
+	@echo "  make test-system - 运行系统测试"
 	@echo "  make clean      - 清理编译文件"
+	@echo "  make clean-data - 清理数据库数据"
 	@echo "  make release    - 创建发布包"
 	@echo "  make help       - 显示此帮助信息"
 	@echo ""

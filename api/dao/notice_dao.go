@@ -2,9 +2,13 @@ package dao
 
 import (
 	"fmt"
+	"io/ioutil"
+	"os"
 	"time"
 
 	"patent-api/internal/model"
+
+	"encoding/xml"
 
 	"gorm.io/gorm"
 )
@@ -204,4 +208,194 @@ func (d *NoticeDAO) GetNoticeStats() (map[string]interface{}, error) {
 		"today":   todayCount,
 		"expired": expiredCount,
 	}, nil
+}
+
+// GetNoticeListWithDetails 获取通知书列表（包含详细信息、附件、XML文件信息，英文字段）
+func (d *NoticeDAO) GetNoticeListWithDetails(query *NoticeListQuery) (*NoticeListResultEN, error) {
+	db := d.db.Model(&model.PatentNotice{})
+
+	// 关键字搜索
+	if query.Keyword != "" {
+		keyword := "%" + query.Keyword + "%"
+		db = db.Where("famingmc LIKE ? OR shenqingbh LIKE ? OR tongzhisbh LIKE ?",
+			keyword, keyword, keyword)
+	}
+
+	// 申请号搜索
+	if query.ShenqingBH != "" {
+		db = db.Where("shenqingbh = ?", query.ShenqingBH)
+	}
+
+	// 通知书类型搜索
+	if query.Tongzhismc != "" {
+		db = db.Where("tongzhismc LIKE ?", "%"+query.Tongzhismc+"%")
+	}
+
+	// 日期范围搜索
+	if query.StartDate != nil {
+		db = db.Where("fawenrq >= ?", query.StartDate)
+	}
+	if query.EndDate != nil {
+		db = db.Where("fawenrq <= ?", query.EndDate)
+	}
+
+	// 获取总数
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, fmt.Errorf("获取通知书总数失败: %v", err)
+	}
+
+	// 分页查询
+	offset := (query.Page - 1) * query.PageSize
+	var notices []model.PatentNotice
+	if err := db.Offset(offset).Limit(query.PageSize).
+		Order("created_at DESC").Find(&notices).Error; err != nil {
+		return nil, fmt.Errorf("查询通知书列表失败: %v", err)
+	}
+
+	// 转换为英文响应结构并加载相关数据
+	var responses []NoticeResponseEN
+	for _, notice := range notices {
+		// 转换基本信息
+		response, err := ConvertToNoticeListResponse(notice, true)
+		if err != nil {
+			return nil, fmt.Errorf("转换通知书信息失败: %v", err)
+		}
+
+		// 尝试从DetailXML解析申请人和代理人信息
+		applicantName, agentName, agencyName := d.parseApplicantAndAgentInfo(notice)
+		response.ApplicantName = applicantName
+		response.AgentName = agentName
+		response.AgencyName = agencyName
+
+		// 获取附件信息
+		var attachments []model.PatentAttachment
+		if err := d.db.Where("tongzhisid = ?", notice.TONGZHISID).Find(&attachments).Error; err == nil {
+			var attachmentResponses []AttachmentResponse
+			for _, attachment := range attachments {
+				attachmentResponse, err := ConvertToAttachmentResponse(attachment)
+				if err == nil {
+					attachmentResponses = append(attachmentResponses, *attachmentResponse)
+				}
+			}
+			response.Attachments = attachmentResponses
+			response.AttachmentCount = len(attachmentResponses)
+		}
+
+		// 获取XML文件信息（容错处理）
+		var xmlFiles []model.XMLFileInfo
+		if err := d.db.Where("tongzhisid = ?", notice.TONGZHISID).Find(&xmlFiles).Error; err != nil {
+			xmlFiles = []model.XMLFileInfo{} // 设置为空数组继续处理
+		}
+
+		var xmlResponses []XMLFileResponse
+		for _, xmlFile := range xmlFiles {
+			xmlResponse, err := ConvertToXMLFileResponse(xmlFile)
+			if err == nil {
+				xmlResponses = append(xmlResponses, *xmlResponse)
+			}
+		}
+		response.XMLFiles = xmlResponses
+
+		responses = append(responses, *response)
+	}
+
+	return &NoticeListResultEN{
+		List:  responses,
+		Total: total,
+	}, nil
+}
+
+// parseApplicantAndAgentInfo 解析申请人和代理人信息
+func (d *NoticeDAO) parseApplicantAndAgentInfo(notice model.PatentNotice) (string, string, string) {
+	applicantName := ""
+	agentName := ""
+	agencyName := ""
+
+	// 如果有DetailXML文件路径，尝试解析
+	if notice.DetailXMLPath != "" {
+		if detailInfo := d.parseDetailXMLFile(notice.DetailXMLPath); detailInfo != nil {
+			// 提取申请人姓名（取第一个申请人）
+			if applicantInfo, ok := detailInfo["applicant_info"].(map[string]interface{}); ok {
+				if applicantNames, ok := applicantInfo["applicant_names"].([]map[string]interface{}); ok && len(applicantNames) > 0 {
+					if name, ok := applicantNames[0]["name"].(string); ok {
+						applicantName = name
+					}
+				}
+			}
+
+			// 提取代理人信息
+			if patentAgency, ok := detailInfo["patent_agency"].(map[string]interface{}); ok {
+				// 代理机构名称
+				if name, ok := patentAgency["agency_name"].(string); ok {
+					agencyName = name
+				}
+
+				// 代理人姓名（取第一个代理人）
+				if agentInfos, ok := patentAgency["agent_infos"].([]map[string]interface{}); ok && len(agentInfos) > 0 {
+					if name, ok := agentInfos[0]["agent_name"].(string); ok {
+						agentName = name
+					}
+				}
+			}
+		}
+	}
+
+	return applicantName, agentName, agencyName
+}
+
+// parseDetailXMLFile 解析DetailXML文件
+func (d *NoticeDAO) parseDetailXMLFile(xmlPath string) map[string]interface{} {
+	// 检查文件是否存在
+	if _, err := os.Stat(xmlPath); os.IsNotExist(err) {
+		return nil
+	}
+
+	// 读取XML文件内容
+	xmlContent, err := ioutil.ReadFile(xmlPath)
+	if err != nil {
+		return nil
+	}
+
+	// 解析XML内容
+	return d.parseXMLContent(xmlContent)
+}
+
+// parseXMLContent 解析XML内容
+func (d *NoticeDAO) parseXMLContent(xmlContent []byte) map[string]interface{} {
+	// 使用现有的DetailXMLData结构解析
+	var detailXML model.DetailXMLData
+	if err := xml.Unmarshal(xmlContent, &detailXML); err != nil {
+		return nil
+	}
+
+	// 转换为map格式
+	result := make(map[string]interface{})
+
+	// 申请人信息
+	applicantInfo := make(map[string]interface{})
+	var applicantNames []map[string]interface{}
+	for _, applicant := range detailXML.ApplicantInfo.ApplicantName {
+		applicantNames = append(applicantNames, map[string]interface{}{
+			"name": applicant.Text,
+			"seq":  applicant.Seq,
+		})
+	}
+	applicantInfo["applicant_names"] = applicantNames
+	result["applicant_info"] = applicantInfo
+
+	// 代理机构信息
+	patentAgency := make(map[string]interface{})
+	patentAgency["agency_name"] = detailXML.PatentAgency.AgencyName.Text
+
+	var agentInfos []map[string]interface{}
+	for _, agent := range detailXML.PatentAgency.AgentInfo {
+		agentInfos = append(agentInfos, map[string]interface{}{
+			"agent_name": agent.AgentName.Text,
+		})
+	}
+	patentAgency["agent_infos"] = agentInfos
+	result["patent_agency"] = patentAgency
+
+	return result
 }

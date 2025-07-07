@@ -9,6 +9,7 @@ import (
 	"os"
 	"patent-api/internal/model"
 	"path/filepath"
+	"sort"
 	"strings"
 	"time"
 
@@ -477,11 +478,255 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 	}
 	p.stats.TotalNotices++
 
+	// 保存通知书详细信息
+	if noticeDetailData != nil {
+		if err := p.saveNoticeDetailWithID(noticeDetailData, listData.TongzhiInfo.Shuxingxx.Tongzhisbm, listData.Tongzhisid, detailXMLPath); err != nil {
+			log.Printf("⚠️  保存通知书详细信息失败 (通知书编号: %s): %v", listData.TongzhiInfo.Shuxingxx.Tongzhisbm, err)
+		} else {
+			p.stats.TotalDetails++
+			log.Printf("✅ 成功保存通知书详细信息: %s", listData.TongzhiInfo.Shuxingxx.Tongzhisbm)
+		}
+	}
+
 	// 扫描并保存附件
 	if err := p.scanAndSaveAttachments(listData.Tongzhisid, listData.TongzhiInfo.Shuxingxx.Tongzhisbm); err != nil {
 		log.Printf("⚠️  附件扫描失败 (通知书ID: %s): %v", listData.Tongzhisid, err)
 	}
 
+	return nil
+}
+
+// saveNoticeDetail 保存通知书详细信息到notice_details表
+func (p *PatentParser) saveNoticeDetail(noticeDetailData *PatentNoticeDetailXML, tongzhisbh, xmlFilePath string) error {
+	return nil
+}
+
+// saveNoticeDetailWithID 保存通知书详细信息到notice_details表 - 使用tongzhisid作为唯一标识
+func (p *PatentParser) saveNoticeDetailWithID(noticeDetailData *PatentNoticeDetailXML, tongzhisbh, tongzhisid, xmlFilePath string) error {
+	now := time.Now()
+
+	// 将申请人信息转换为JSON字符串
+	var applicantInfoJSON string
+	if len(noticeDetailData.ApplicantInfo.ApplicantNames) > 0 {
+		applicantInfoData := make([]map[string]interface{}, 0)
+		for _, applicant := range noticeDetailData.ApplicantInfo.ApplicantNames {
+			applicantInfoData = append(applicantInfoData, map[string]interface{}{
+				"name": applicant.Name,
+				"seq":  applicant.Seq,
+			})
+		}
+		if jsonBytes, err := json.Marshal(applicantInfoData); err == nil {
+			applicantInfoJSON = string(jsonBytes)
+		}
+	}
+
+	// 将代理机构信息转换为JSON字符串
+	var patentAgencyInfoJSON string
+	if noticeDetailData.PatentAgency.AgencyName != "" || len(noticeDetailData.PatentAgency.AgentInfos) > 0 {
+		patentAgencyData := map[string]interface{}{
+			"agency_name": noticeDetailData.PatentAgency.AgencyName,
+			"agency_code": noticeDetailData.PatentAgency.AgencyCode,
+			"agents":      make([]map[string]interface{}, 0),
+		}
+
+		for _, agent := range noticeDetailData.PatentAgency.AgentInfos {
+			patentAgencyData["agents"] = append(patentAgencyData["agents"].([]map[string]interface{}), map[string]interface{}{
+				"agent_name":   agent.AgentName,
+				"agent_workid": agent.AgentWorkid,
+				"agent_phone":  agent.AgentPhone,
+				"seq":          agent.Seq,
+			})
+		}
+
+		if jsonBytes, err := json.Marshal(patentAgencyData); err == nil {
+			patentAgencyInfoJSON = string(jsonBytes)
+		}
+	}
+
+	// 创建通知书详细信息记录
+	noticeDetail := &model.NoticeDetail{
+		TONGZHISBH:        tongzhisbh,
+		NoticeName:        noticeDetailData.NoticeName,
+		ApplicationNumber: noticeDetailData.ApplicationNumber,
+		InventionTitle:    noticeDetailData.InventionTitle,
+		NoticeSentSerial:  noticeDetailData.NoticeInfo.NoticeSentSerial,
+		NoticeSentDate:    noticeDetailData.NoticeInfo.NoticeSentDate,
+		NoticeSentType:    noticeDetailData.NoticeInfo.NoticeSentType,
+		ApplicantInfo:     applicantInfoJSON,
+		PatentAgencyInfo:  patentAgencyInfoJSON,
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	// 检查是否已存在该通知书的详细信息 - 使用通知书编号和发文序列号的组合作为唯一标识
+	var existingDetail model.NoticeDetail
+	result := p.db.Where("tongzhisbh = ? AND notice_sent_serial = ?", tongzhisbh, noticeDetailData.NoticeInfo.NoticeSentSerial).First(&existingDetail)
+
+	if result.Error == nil {
+		// 更新现有记录
+		noticeDetail.ID = existingDetail.ID
+		noticeDetail.CreatedAt = existingDetail.CreatedAt
+		if err := p.db.Save(noticeDetail).Error; err != nil {
+			return fmt.Errorf("更新通知书详细信息失败: %v", err)
+		}
+		log.Printf("🔄 更新通知书详细信息: %s (ID: %s)", tongzhisbh, tongzhisid)
+	} else if result.Error == gorm.ErrRecordNotFound {
+		// 插入新记录
+		if err := p.db.Create(noticeDetail).Error; err != nil {
+			return fmt.Errorf("插入通知书详细信息失败: %v", err)
+		}
+		log.Printf("🆕 插入通知书详细信息: %s (ID: %s)", tongzhisbh, tongzhisid)
+	} else {
+		return fmt.Errorf("查询现有通知书详细信息失败: %v", result.Error)
+	}
+
+	// 保存代理人信息到patent_agents表
+	if err := p.savePatentAgents(noticeDetailData, tongzhisbh); err != nil {
+		log.Printf("⚠️  保存代理人信息失败: %v", err)
+	}
+
+	// 保存客户信息到patent_customers表
+	if err := p.saveCustomersFromNoticeDetail(noticeDetailData, tongzhisbh); err != nil {
+		log.Printf("⚠️  保存客户信息失败: %v", err)
+	}
+
+	return nil
+}
+
+// savePatentAgents 保存代理人信息到patent_agents表
+func (p *PatentParser) savePatentAgents(noticeDetailData *PatentNoticeDetailXML, tongzhisbh string) error {
+	log.Printf("🔍 检查代理人信息 - 通知书编号: %s", tongzhisbh)
+	log.Printf("   代理机构名称: '%s'", noticeDetailData.PatentAgency.AgencyName)
+	log.Printf("   代理机构代码: '%s'", noticeDetailData.PatentAgency.AgencyCode)
+	log.Printf("   代理人信息数量: %d", len(noticeDetailData.PatentAgency.AgentInfos))
+
+	// 先检查是否有有效的代理人信息
+	hasValidAgent := false
+	for i, agentInfo := range noticeDetailData.PatentAgency.AgentInfos {
+		log.Printf("   代理人%d: 姓名='%s', 工作证='%s', 电话='%s'", i+1, agentInfo.AgentName, agentInfo.AgentWorkid, agentInfo.AgentPhone)
+		if strings.TrimSpace(agentInfo.AgentName) != "" {
+			hasValidAgent = true
+		}
+	}
+
+	// 如果代理机构名称和代理人都是空的，跳过
+	if strings.TrimSpace(noticeDetailData.PatentAgency.AgencyName) == "" && !hasValidAgent {
+		log.Printf("⏭️  跳过：无有效代理人信息")
+		return nil
+	}
+
+	now := time.Now()
+	agentsSaved := 0
+
+	// 处理代理机构中的每个代理人
+	for _, agentInfo := range noticeDetailData.PatentAgency.AgentInfos {
+		agentName := strings.TrimSpace(agentInfo.AgentName)
+		if agentName == "" {
+			continue
+		}
+
+		// 检查代理人是否已存在
+		var existingAgent model.PatentAgent
+		agencyName := strings.TrimSpace(noticeDetailData.PatentAgency.AgencyName)
+		result := p.db.Where("agent_name = ? AND agency_name = ?", agentName, agencyName).First(&existingAgent)
+
+		agent := &model.PatentAgent{
+			AgentName:  agentName,
+			AgentCode:  strings.TrimSpace(agentInfo.AgentWorkid),
+			AgencyName: agencyName,
+			CreatedAt:  now,
+			UpdatedAt:  now,
+		}
+
+		if result.Error == gorm.ErrRecordNotFound {
+			// 插入新代理人
+			if err := p.db.Create(agent).Error; err != nil {
+				log.Printf("⚠️  插入代理人失败: %v", err)
+				continue
+			}
+			log.Printf("🆕 插入代理人: %s (%s)", agentName, agencyName)
+			agentsSaved++
+		} else {
+			log.Printf("⏭️  代理人已存在: %s (%s)", agentName, agencyName)
+		}
+	}
+
+	log.Printf("✅ 成功保存 %d 个代理人", agentsSaved)
+	return nil
+}
+
+// saveCustomersFromNoticeDetail 从通知书详情中保存客户信息
+func (p *PatentParser) saveCustomersFromNoticeDetail(noticeDetailData *PatentNoticeDetailXML, tongzhisbh string) error {
+	log.Printf("🔍 检查客户信息 - 通知书编号: %s", tongzhisbh)
+
+	now := time.Now()
+	customersSaved := 0
+
+	// 保存申请人信息作为客户
+	for i, applicant := range noticeDetailData.ApplicantInfo.ApplicantNames {
+		applicantName := strings.TrimSpace(applicant.Name)
+		if applicantName == "" {
+			continue
+		}
+
+		log.Printf("   申请人%d: '%s'", i+1, applicantName)
+
+		// 检查客户是否已存在
+		var existingCustomer model.PatentCustomer
+		result := p.db.Where("customer_name = ? AND customer_type = ?", applicantName, "申请人").First(&existingCustomer)
+
+		customer := &model.PatentCustomer{
+			CustomerName: applicantName,
+			CustomerType: "申请人",
+			ContactInfo:  "{}",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+
+		if result.Error == gorm.ErrRecordNotFound {
+			// 插入新客户
+			if err := p.db.Create(customer).Error; err != nil {
+				log.Printf("⚠️  插入申请人客户失败: %v", err)
+				continue
+			}
+			log.Printf("🆕 插入申请人客户: %s", applicantName)
+			customersSaved++
+		} else {
+			log.Printf("⏭️  申请人客户已存在: %s", applicantName)
+		}
+	}
+
+	// 保存代理机构信息作为客户
+	agencyName := strings.TrimSpace(noticeDetailData.PatentAgency.AgencyName)
+	if agencyName != "" {
+		log.Printf("   代理机构: '%s'", agencyName)
+
+		// 检查代理机构客户是否已存在
+		var existingAgencyCustomer model.PatentCustomer
+		result := p.db.Where("customer_name = ? AND customer_type = ?", agencyName, "代理机构").First(&existingAgencyCustomer)
+
+		agencyCustomer := &model.PatentCustomer{
+			CustomerName: agencyName,
+			CustomerType: "代理机构",
+			ContactInfo:  "{}",
+			CreatedAt:    now,
+			UpdatedAt:    now,
+		}
+
+		if result.Error == gorm.ErrRecordNotFound {
+			// 插入新代理机构客户
+			if err := p.db.Create(agencyCustomer).Error; err != nil {
+				log.Printf("⚠️  插入代理机构客户失败: %v", err)
+			} else {
+				log.Printf("🆕 插入代理机构客户: %s", agencyName)
+				customersSaved++
+			}
+		} else {
+			log.Printf("⏭️  代理机构客户已存在: %s", agencyName)
+		}
+	}
+
+	log.Printf("✅ 成功保存 %d 个客户", customersSaved)
 	return nil
 }
 
@@ -559,12 +804,25 @@ func (p *PatentParser) scanAndSaveAttachments(tongzhisid, tongzhisbh string) err
 	baseDir := "uploads/extracted"
 	var pdfFiles, tifFiles []string
 
-	// 首先找到时间戳目录
+	// 只扫描最新的时间戳目录，避免重复处理相同文件
 	timestampDirs, err := filepath.Glob(filepath.Join(baseDir, "*"))
 	if err != nil {
 		log.Printf("扫描时间戳目录失败: %v", err)
 		return nil
 	}
+
+	// 按时间戳排序，取最新的目录
+	sort.Strings(timestampDirs)
+	if len(timestampDirs) == 0 {
+		log.Printf("没有找到时间戳目录")
+		return nil
+	}
+
+	// 只处理最新的时间戳目录
+	latestTimestampDir := timestampDirs[len(timestampDirs)-1]
+	log.Printf("📁 使用最新时间戳目录: %s", latestTimestampDir)
+
+	timestampDirs = []string{latestTimestampDir} // 只保留最新目录
 
 	for _, timestampDir := range timestampDirs {
 		if info, err := os.Stat(timestampDir); err == nil && info.IsDir() {
@@ -605,10 +863,17 @@ func (p *PatentParser) scanAndSaveAttachments(tongzhisid, tongzhisbh string) err
 
 	// 保存TIF文件
 	for i, tifPath := range tifFiles {
+		// 生成唯一的附件编号：通知书ID + TIF + 索引（保持与原格式一致）
+		uniqueFujianbh := fmt.Sprintf("%s_TIF_%d", tongzhisid, i+1)
+
+		// 检查是否已存在相同的附件
+		var existingAttachment model.PatentAttachment
+		result := p.db.Where("fujianbh = ?", uniqueFujianbh).First(&existingAttachment)
+
 		attachment := &model.PatentAttachment{
-			FUJIANBH:     fmt.Sprintf("%s_TIF_%d", tongzhisid, i+1), // 使用通知书ID作为附件编号
-			TONGZHISID:   tongzhisid,                                // 使用TONGZHISID作为主要关联键
-			TONGZHISBH:   tongzhisbh,                                // 保留编号用于显示
+			FUJIANBH:     uniqueFujianbh, // 使用更唯一的附件编号
+			TONGZHISID:   tongzhisid,     // 使用TONGZHISID作为主要关联键
+			TONGZHISBH:   tongzhisbh,     // 保留编号用于显示
 			WENJIANLX:    "IMAGE",
 			FUJIANLX:     ".tif",
 			FUJIANMC:     fmt.Sprintf("通知书图片%d", i+1),
@@ -617,23 +882,46 @@ func (p *PatentParser) scanAndSaveAttachments(tongzhisid, tongzhisbh string) err
 			RelativePath: strings.TrimPrefix(tifPath, "uploads/extracted/"),
 			FileExists:   true,
 			FUJIANDX:     fmt.Sprintf("%d", p.getFileSize(tifPath)),
-			CreatedAt:    time.Now(),
 			UpdatedAt:    time.Now(),
 		}
 
-		if err := p.db.Create(attachment).Error; err != nil {
-			log.Printf("保存TIF附件失败: %v", err)
+		if result.Error == nil {
+			// 附件已存在，更新记录
+			log.Printf("🔄 TIF附件已存在，更新: %s", uniqueFujianbh)
+			attachment.ID = existingAttachment.ID
+			attachment.CreatedAt = existingAttachment.CreatedAt
+			if err := p.db.Save(attachment).Error; err != nil {
+				log.Printf("更新TIF附件失败: %v", err)
+			} else {
+				log.Printf("✅ 成功更新TIF附件: %s", uniqueFujianbh)
+				attachmentCount++
+			}
 		} else {
-			attachmentCount++
+			// 附件不存在，创建新记录
+			log.Printf("🆕 创建新TIF附件: %s", uniqueFujianbh)
+			attachment.CreatedAt = time.Now()
+			if err := p.db.Create(attachment).Error; err != nil {
+				log.Printf("创建TIF附件失败: %v", err)
+			} else {
+				log.Printf("✅ 成功创建TIF附件: %s", uniqueFujianbh)
+				attachmentCount++
+			}
 		}
 	}
 
 	// 保存PDF文件
 	for i, pdfPath := range pdfFiles {
+		// 生成唯一的附件编号：通知书ID + PDF + 索引（保持与原格式一致）
+		uniqueFujianbh := fmt.Sprintf("%s_PDF_%d", tongzhisid, i+1)
+
+		// 检查是否已存在相同的附件
+		var existingAttachment model.PatentAttachment
+		result := p.db.Where("fujianbh = ?", uniqueFujianbh).First(&existingAttachment)
+
 		attachment := &model.PatentAttachment{
-			FUJIANBH:     fmt.Sprintf("%s_PDF_%d", tongzhisid, i+1), // 使用通知书ID作为附件编号
-			TONGZHISID:   tongzhisid,                                // 使用TONGZHISID作为主要关联键
-			TONGZHISBH:   tongzhisbh,                                // 保留编号用于显示
+			FUJIANBH:     uniqueFujianbh, // 使用更唯一的附件编号
+			TONGZHISID:   tongzhisid,     // 使用TONGZHISID作为主要关联键
+			TONGZHISBH:   tongzhisbh,     // 保留编号用于显示
 			WENJIANLX:    "DOCUMENT",
 			FUJIANLX:     ".pdf",
 			FUJIANMC:     fmt.Sprintf("专利证书%d", i+1),
@@ -642,14 +930,30 @@ func (p *PatentParser) scanAndSaveAttachments(tongzhisid, tongzhisbh string) err
 			RelativePath: strings.TrimPrefix(pdfPath, "uploads/extracted/"),
 			FileExists:   true,
 			FUJIANDX:     fmt.Sprintf("%d", p.getFileSize(pdfPath)),
-			CreatedAt:    time.Now(),
 			UpdatedAt:    time.Now(),
 		}
 
-		if err := p.db.Create(attachment).Error; err != nil {
-			log.Printf("保存PDF附件失败: %v", err)
+		if result.Error == nil {
+			// 附件已存在，更新记录
+			log.Printf("🔄 PDF附件已存在，更新: %s", uniqueFujianbh)
+			attachment.ID = existingAttachment.ID
+			attachment.CreatedAt = existingAttachment.CreatedAt
+			if err := p.db.Save(attachment).Error; err != nil {
+				log.Printf("更新PDF附件失败: %v", err)
+			} else {
+				log.Printf("✅ 成功更新PDF附件: %s", uniqueFujianbh)
+				attachmentCount++
+			}
 		} else {
-			attachmentCount++
+			// 附件不存在，创建新记录
+			log.Printf("🆕 创建新PDF附件: %s", uniqueFujianbh)
+			attachment.CreatedAt = time.Now()
+			if err := p.db.Create(attachment).Error; err != nil {
+				log.Printf("创建PDF附件失败: %v", err)
+			} else {
+				log.Printf("✅ 成功创建PDF附件: %s", uniqueFujianbh)
+				attachmentCount++
+			}
 		}
 	}
 

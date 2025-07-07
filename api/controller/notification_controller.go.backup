@@ -1,0 +1,421 @@
+package controller
+
+import (
+	"net/http"
+	"patent-api/api/service"
+	"patent-api/internal/model"
+	"patent-api/pkg/response"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+)
+
+// NotificationController 通知控制器
+type NotificationController struct {
+	notificationService *service.NotificationService
+}
+
+// NewNotificationController 创建通知控制器实例
+func NewNotificationController(notificationService *service.NotificationService) *NotificationController {
+	return &NotificationController{
+		notificationService: notificationService,
+	}
+}
+
+// CreateNotification 创建单个通知
+// @Summary 创建通知
+// @Description 创建单个通知记录
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param notification body service.CreateNotificationRequest true "通知信息"
+// @Success 200 {object} response.Response{data=model.NotificationRecord}
+// @Router /api/notification/create [post]
+func (c *NotificationController) CreateNotification(ctx *gin.Context) {
+	var req service.CreateNotificationRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.Error(ctx, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	notification, err := c.notificationService.CreateNotification(&req)
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "创建通知失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, notification)
+}
+
+// CreateBatchNotification 创建批量通知
+// @Summary 批量创建通知
+// @Description 批量创建通知记录
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param notifications body service.BatchNotificationRequest true "批量通知信息"
+// @Success 200 {object} response.Response{data=[]model.NotificationRecord}
+// @Router /api/notification/batch-create [post]
+func (c *NotificationController) CreateBatchNotification(ctx *gin.Context) {
+	var req service.BatchNotificationRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.Error(ctx, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	notifications, err := c.notificationService.CreateBatchNotification(&req)
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "批量创建通知失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, notifications)
+}
+
+// SendNotification 发送通知
+// @Summary 发送通知
+// @Description 发送指定ID的通知
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param id path int true "通知ID"
+// @Success 200 {object} response.Response
+// @Router /api/notification/send/{id} [post]
+func (c *NotificationController) SendNotification(ctx *gin.Context) {
+	idStr := ctx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.Error(ctx, http.StatusBadRequest, "无效的通知ID")
+		return
+	}
+
+	err = c.notificationService.SendNotification(uint(id))
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "发送通知失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, "通知发送成功")
+}
+
+// GetNotificationList 获取通知列表
+// @Summary 获取通知列表
+// @Description 分页获取通知列表，支持多种筛选条件
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param page query int false "页码" default(1)
+// @Param page_size query int false "每页数量" default(20)
+// @Param shenqingbh query string false "申请号"
+// @Param type query string false "通知类型"
+// @Param status query string false "通知状态"
+// @Param priority query string false "优先级"
+// @Param recipient query string false "收件人"
+// @Param batch_id query string false "批次ID"
+// @Param start_date query string false "开始日期 (YYYY-MM-DD)"
+// @Param end_date query string false "结束日期 (YYYY-MM-DD)"
+// @Success 200 {object} response.Response{data=dao.NotificationListResult}
+// @Router /api/notification/list [get]
+func (c *NotificationController) GetNotificationList(ctx *gin.Context) {
+	var req service.NotificationListRequest
+
+	// 解析分页参数
+	if page := ctx.Query("page"); page != "" {
+		if p, err := strconv.Atoi(page); err == nil {
+			req.Page = p
+		}
+	}
+	if pageSize := ctx.Query("page_size"); pageSize != "" {
+		if ps, err := strconv.Atoi(pageSize); err == nil {
+			req.PageSize = ps
+		}
+	}
+
+	// 设置默认值
+	if req.Page <= 0 {
+		req.Page = 1
+	}
+	if req.PageSize <= 0 {
+		req.PageSize = 20
+	}
+
+	// 解析筛选参数
+	req.SHENQINGBH = ctx.Query("shenqingbh")
+	req.Type = model.NotificationType(ctx.Query("type"))
+	req.Status = model.NotificationStatus(ctx.Query("status"))
+	req.Priority = model.NotificationPriority(ctx.Query("priority"))
+	req.Recipient = ctx.Query("recipient")
+	req.BatchID = ctx.Query("batch_id")
+
+	// 解析日期参数
+	if startDate := ctx.Query("start_date"); startDate != "" {
+		if t, err := time.Parse("2006-01-02", startDate); err == nil {
+			req.StartDate = &t
+		}
+	}
+	if endDate := ctx.Query("end_date"); endDate != "" {
+		if t, err := time.Parse("2006-01-02", endDate); err == nil {
+			// 设置为当天的23:59:59
+			endOfDay := t.Add(23*time.Hour + 59*time.Minute + 59*time.Second)
+			req.EndDate = &endOfDay
+		}
+	}
+
+	result, err := c.notificationService.GetNotificationList(&req)
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "获取通知列表失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, result)
+}
+
+// GetNotificationStats 获取通知统计
+// @Summary 获取通知统计
+// @Description 获取通知发送统计信息
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Response{data=service.NotificationStatsResponse}
+// @Router /api/notification/stats [get]
+func (c *NotificationController) GetNotificationStats(ctx *gin.Context) {
+	stats, err := c.notificationService.GetNotificationStats()
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "获取通知统计失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, stats)
+}
+
+// ProcessQueue 处理通知队列
+// @Summary 处理通知队列
+// @Description 手动触发通知队列处理
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Success 200 {object} response.Response
+// @Router /api/notification/process-queue [post]
+func (c *NotificationController) ProcessQueue(ctx *gin.Context) {
+	err := c.notificationService.ProcessQueue()
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "处理通知队列失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, "通知队列处理完成")
+}
+
+// CreateFeeReminder 创建缴费提醒（兼容接口）
+// @Summary 创建缴费提醒
+// @Description 创建专利缴费提醒通知
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param reminder body CreateFeeReminderRequest true "缴费提醒信息"
+// @Success 200 {object} response.Response
+// @Router /api/notification/fee-reminder [post]
+func (c *NotificationController) CreateFeeReminder(ctx *gin.Context) {
+	var req CreateFeeReminderRequest
+	if err := ctx.ShouldBindJSON(&req); err != nil {
+		response.Error(ctx, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	err := c.notificationService.CreateFeeReminder(
+		req.SHENQINGBH,
+		req.FeeRecordID,
+		req.ReminderType,
+		req.ReminderDate,
+		req.Content,
+	)
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "创建缴费提醒失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, "缴费提醒创建成功")
+}
+
+// GetNotificationsByPatent 根据申请号获取通知
+// @Summary 根据申请号获取通知
+// @Description 获取指定申请号的所有通知记录
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param shenqingbh path string true "申请号"
+// @Success 200 {object} response.Response{data=[]model.NotificationRecord}
+// @Router /api/notification/patent/{shenqingbh} [get]
+func (c *NotificationController) GetNotificationsByPatent(ctx *gin.Context) {
+	shenqingbh := ctx.Param("shenqingbh")
+	if shenqingbh == "" {
+		response.Error(ctx, http.StatusBadRequest, "申请号不能为空")
+		return
+	}
+
+	// 这里需要在DAO中添加相应方法，暂时使用列表查询
+	req := &service.NotificationListRequest{
+		SHENQINGBH: shenqingbh,
+		Page:       1,
+		PageSize:   1000, // 获取所有记录
+	}
+
+	result, err := c.notificationService.GetNotificationList(req)
+	if err != nil {
+		response.Error(ctx, http.StatusInternalServerError, "获取通知记录失败: "+err.Error())
+		return
+	}
+
+	response.Success(ctx, result.List)
+}
+
+// DeleteNotification 删除通知
+// @Summary 删除通知
+// @Description 删除指定ID的通知记录
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param id path int true "通知ID"
+// @Success 200 {object} response.Response
+// @Router /api/notification/delete/{id} [delete]
+func (c *NotificationController) DeleteNotification(ctx *gin.Context) {
+	idStr := ctx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.Error(ctx, http.StatusBadRequest, "无效的通知ID")
+		return
+	}
+
+	// 这里需要在服务层添加删除方法
+	response.Error(ctx, http.StatusNotImplemented, "删除功能待实现")
+}
+
+// MarkAsRead 标记为已读
+// @Summary 标记通知为已读
+// @Description 将指定通知标记为已读状态
+// @Tags 通知管理
+// @Accept json
+// @Produce json
+// @Param id path int true "通知ID"
+// @Success 200 {object} response.Response
+// @Router /api/notification/read/{id} [post]
+func (c *NotificationController) MarkAsRead(ctx *gin.Context) {
+	idStr := ctx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.Error(ctx, http.StatusBadRequest, "无效的通知ID")
+		return
+	}
+
+	// 这里需要在服务层添加标记已读方法
+	response.Error(ctx, http.StatusNotImplemented, "标记已读功能待实现")
+}
+
+// CreateFeeReminderRequest 创建缴费提醒请求
+type CreateFeeReminderRequest struct {
+	SHENQINGBH   string    `json:"shenqingbh" binding:"required"`
+	FeeRecordID  uint      `json:"fee_record_id" binding:"required"`
+	ReminderType string    `json:"reminder_type" binding:"required"`
+	ReminderDate time.Time `json:"reminder_date" binding:"required"`
+	Content      string    `json:"content" binding:"required"`
+}
+
+// TemplateController 模板控制器
+type TemplateController struct {
+	notificationService *service.NotificationService
+}
+
+// NewTemplateController 创建模板控制器实例
+func NewTemplateController(notificationService *service.NotificationService) *TemplateController {
+	return &TemplateController{
+		notificationService: notificationService,
+	}
+}
+
+// GetTemplateList 获取模板列表
+// @Summary 获取通知模板列表
+// @Description 获取通知模板列表，支持按类型筛选
+// @Tags 通知模板
+// @Accept json
+// @Produce json
+// @Param type query string false "通知类型"
+// @Success 200 {object} response.Response{data=[]model.NotificationTemplate}
+// @Router /api/notification/template/list [get]
+func (c *TemplateController) GetTemplateList(ctx *gin.Context) {
+	notificationType := ctx.Query("type")
+
+	// 这里需要在服务层添加获取模板列表的方法
+	response.Error(ctx, http.StatusNotImplemented, "获取模板列表功能待实现")
+}
+
+// CreateTemplate 创建模板
+// @Summary 创建通知模板
+// @Description 创建新的通知模板
+// @Tags 通知模板
+// @Accept json
+// @Produce json
+// @Param template body model.NotificationTemplate true "模板信息"
+// @Success 200 {object} response.Response{data=model.NotificationTemplate}
+// @Router /api/notification/template/create [post]
+func (c *TemplateController) CreateTemplate(ctx *gin.Context) {
+	var template model.NotificationTemplate
+	if err := ctx.ShouldBindJSON(&template); err != nil {
+		response.Error(ctx, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	// 这里需要在服务层添加创建模板的方法
+	response.Error(ctx, http.StatusNotImplemented, "创建模板功能待实现")
+}
+
+// UpdateTemplate 更新模板
+// @Summary 更新通知模板
+// @Description 更新指定ID的通知模板
+// @Tags 通知模板
+// @Accept json
+// @Produce json
+// @Param id path int true "模板ID"
+// @Param template body model.NotificationTemplate true "模板信息"
+// @Success 200 {object} response.Response{data=model.NotificationTemplate}
+// @Router /api/notification/template/update/{id} [put]
+func (c *TemplateController) UpdateTemplate(ctx *gin.Context) {
+	idStr := ctx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.Error(ctx, http.StatusBadRequest, "无效的模板ID")
+		return
+	}
+
+	var template model.NotificationTemplate
+	if err := ctx.ShouldBindJSON(&template); err != nil {
+		response.Error(ctx, http.StatusBadRequest, "参数错误: "+err.Error())
+		return
+	}
+
+	template.ID = uint(id)
+
+	// 这里需要在服务层添加更新模板的方法
+	response.Error(ctx, http.StatusNotImplemented, "更新模板功能待实现")
+}
+
+// DeleteTemplate 删除模板
+// @Summary 删除通知模板
+// @Description 删除指定ID的通知模板
+// @Tags 通知模板
+// @Accept json
+// @Produce json
+// @Param id path int true "模板ID"
+// @Success 200 {object} response.Response
+// @Router /api/notification/template/delete/{id} [delete]
+func (c *TemplateController) DeleteTemplate(ctx *gin.Context) {
+	idStr := ctx.Param("id")
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		response.Error(ctx, http.StatusBadRequest, "无效的模板ID")
+		return
+	}
+
+	// 这里需要在服务层添加删除模板的方法
+	response.Error(ctx, http.StatusNotImplemented, "删除模板功能待实现")
+}

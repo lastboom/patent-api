@@ -1,0 +1,51 @@
+{
+  "encryption": {
+    "enabled": true,
+    "algorithm": "AES-256-GCM",
+    "key_length": 32,
+    "key_cache_timeout": 30,
+    "validate_key_strength": true
+  },
+  "device": {
+    "fingerprint_cache_timeout": 30,
+    "include_network_info": true,
+    "include_hardware_info": true,
+    "include_filesystem_info": true,
+    "include_process_info": false
+  },
+  "file": {
+    "encrypt_zip_files": true,
+    "encrypt_extracted_files": true,
+    "encrypt_xml_files": true,
+    "encrypt_attachments": true,
+    "encrypted_file_extension": ".enc",
+    "temp_file_retention_hours": 24,
+    "auto_clean_temp_files": true
+  },
+  "logging": {
+    "enabled": true,
+    "level": "INFO",
+    "log_file": "logs/security.log",
+    "max_file_size": 10,
+    "log_encryption": true,
+    "log_decryption": true,
+    "log_device_info": false,
+    "log_file_operations": true
+  },
+  "performance": {
+    "concurrent_encryption": 4,
+    "file_chunk_size": 1024,
+    "large_file_threshold": 10,
+    "use_memory_cache": true,
+    "memory_cache_size": 100
+  },
+  "policy": {
+    "force_encryption": true,
+    "allow_plaintext_backup": false,
+    "key_rotation_days": 90,
+    "enable_key_validation": true,
+    "max_retry_attempts": 3,
+    "enable_audit_log": true
+  },
+  "updated_at": "2025-07-04T14:18:00.221368+08:00"
+}

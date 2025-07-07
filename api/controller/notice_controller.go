@@ -1,16 +1,23 @@
 package controller
 
 import (
+	"bytes"
 	"fmt"
+	"image/jpeg"
+	"image/png"
+	"io"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"time"
 
 	"patent-api/api/dao"
 	"patent-api/api/service"
+	"patent-api/internal/model"
 
+	"golang.org/x/image/tiff"
 	"gorm.io/gorm"
 )
 
@@ -33,8 +40,8 @@ func (c *NoticeController) UploadZip(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// 解析文件上传
-	err := r.ParseMultipartForm(32 << 20) // 32MB
+	// 解析文件上传 - 调整到2GB限制
+	err := r.ParseMultipartForm(2048 << 20) // 2GB (2048MB)
 	if err != nil {
 		c.HandleValidationError(w, err)
 		return
@@ -104,6 +111,53 @@ func (c *NoticeController) GetNoticeList(w http.ResponseWriter, r *http.Request)
 	c.HandlePageSuccess(w, result.List, result.Total, query.Page, query.PageSize)
 }
 
+// GetNoticeListWithDetails 获取通知书列表（包含详细信息、附件、XML信息，英文字段）
+func (c *NoticeController) GetNoticeListWithDetails(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET", "POST"}) {
+		return
+	}
+
+	// 解析查询参数
+	query := &dao.NoticeListQuery{}
+	pageParams := c.ParsePageParams(r)
+	query.Page = pageParams.Page
+	query.PageSize = pageParams.PageSize
+
+	if r.Method == "POST" {
+		// POST请求，从JSON中解析参数
+		if err := c.ParseJSON(r, query); err != nil {
+			c.HandleValidationError(w, err)
+			return
+		}
+	} else {
+		// GET请求，从URL参数中解析
+		query.Keyword = c.GetParam(r, "keyword")
+		query.ShenqingBH = c.GetParam(r, "shenqingBH")
+		query.Tongzhismc = c.GetParam(r, "tongzhismc")
+
+		// 解析日期参数
+		if startDateStr := c.GetParam(r, "startDate"); startDateStr != "" {
+			if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
+				query.StartDate = &startDate
+			}
+		}
+		if endDateStr := c.GetParam(r, "endDate"); endDateStr != "" {
+			if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
+				query.EndDate = &endDate
+			}
+		}
+	}
+
+	// 调用服务层
+	result, err := c.noticeService.GetNoticeListWithDetails(query)
+	if err != nil {
+		c.HandleError(w, err, "获取通知书列表失败")
+		return
+	}
+
+	c.HandlePageSuccess(w, result.List, result.Total, query.Page, query.PageSize)
+}
+
 // GetNoticeDetail 获取通知书详情
 func (c *NoticeController) GetNoticeDetail(w http.ResponseWriter, r *http.Request) {
 	if !c.CheckMethod(w, r, []string{"GET"}) {
@@ -123,14 +177,71 @@ func (c *NoticeController) GetNoticeDetail(w http.ResponseWriter, r *http.Reques
 		return
 	}
 
-	// 调用服务层
+	// 调用服务层获取详情
 	result, err := c.noticeService.GetNoticeDetailByID(uint(id))
 	if err != nil {
 		c.HandleError(w, err, "获取通知书详情失败")
 		return
 	}
 
-	c.HandleSuccess(w, result)
+	// 获取通知书信息
+	notice, ok := result["notice"].(*model.PatentNotice)
+	if !ok {
+		c.HandleError(w, fmt.Errorf("通知书信息格式错误"), "通知书信息格式错误")
+		return
+	}
+
+	// 获取附件信息
+	attachments, ok := result["attachments"].([]model.PatentAttachment)
+	if !ok {
+		attachments = []model.PatentAttachment{}
+	}
+
+	// 转换为英文字段映射
+	noticeData := map[string]interface{}{
+		"id":                 notice.ID,
+		"notice_number":      notice.TONGZHISBH,
+		"notice_type":        notice.TONGZHISMC,
+		"invention_title":    notice.FAMINGMC,
+		"application_number": notice.SHENQINGBH,
+		"issue_date":         notice.FAWENRQ,
+		"reply_date":         notice.DAFURQ,
+		"status":             notice.ZHUANGTAI,
+		"created_at":         notice.CreatedAt,
+		"updated_at":         notice.UpdatedAt,
+		"tongzhisid":         notice.TONGZHISID,
+
+		// 文件路径信息
+		"list_xml_path":   notice.ListXMLPath,
+		"detail_xml_path": notice.DetailXMLPath,
+		"zip_file_path":   notice.ZipFilePath,
+	}
+
+	// 转换附件信息
+	attachmentData := []map[string]interface{}{}
+	for _, attachment := range attachments {
+		attachmentData = append(attachmentData, map[string]interface{}{
+			"id":            attachment.ID,
+			"file_number":   attachment.FUJIANBH,
+			"file_name":     attachment.FUJIANMC,
+			"file_type":     attachment.FUJIANLX,
+			"file_size":     attachment.FUJIANDX,
+			"document_type": attachment.WENJIANLX,
+			"file_path":     attachment.FilePath,
+			"relative_path": attachment.RelativePath,
+			"file_exists":   attachment.FileExists,
+			"created_at":    attachment.CreatedAt,
+		})
+	}
+
+	// 返回英文字段映射的数据
+	response := map[string]interface{}{
+		"notice":      noticeData,
+		"attachments": attachmentData,
+		"total":       len(attachments),
+	}
+
+	c.HandleSuccess(w, response)
 }
 
 // GetNoticeStats 获取通知书统计信息
@@ -255,35 +366,64 @@ func (c *NoticeController) GetNoticePreview(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	// 获取通知书信息并构建图片路径
-	notice, err := c.noticeService.GetNoticeByID(uint(id))
+	// 获取通知书详情，其中包含附件信息
+	detailResult, err := c.noticeService.GetNoticeDetailByID(uint(id))
 	if err != nil {
 		c.HandleError(w, err, "获取通知书信息失败")
 		return
 	}
 
-	// 构建图片文件路径
-	imagePath := fmt.Sprintf("/tmp/patent_test/%s/%s/%s/000001.tif", notice.TONGZHISBH, notice.TONGZHISBH, notice.TONGZHISBH)
-
 	imageFiles := []map[string]interface{}{}
+	pdfFiles := []map[string]interface{}{}
+	otherFiles := []map[string]interface{}{}
 
-	// 检查文件是否存在
-	if info, err := os.Stat(imagePath); err == nil {
-		imageFiles = append(imageFiles, map[string]interface{}{
-			"name": "000001.tif",
-			"path": imagePath,
-			"size": info.Size(),
-			"type": ".tif",
-		})
+	// 从数据库获取的附件信息
+	if attachments, ok := detailResult["attachments"].([]model.PatentAttachment); ok {
+		for _, attachment := range attachments {
+			// 检查文件是否存在
+			filePath := attachment.FilePath
+			if filePath == "" {
+				filePath = attachment.RelativePath
+			}
+
+			if filePath != "" {
+				if info, err := os.Stat(filePath); err == nil {
+					fileInfo := map[string]interface{}{
+						"name": attachment.FUJIANMC,
+						"path": filePath,
+						"size": info.Size(),
+						"type": attachment.FUJIANLX,
+					}
+
+					// 根据文件类型分类
+					ext := strings.ToLower(attachment.FUJIANLX)
+					switch ext {
+					case ".pdf":
+						pdfFiles = append(pdfFiles, fileInfo)
+					case ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".gif", ".bmp":
+						imageFiles = append(imageFiles, fileInfo)
+					default:
+						otherFiles = append(otherFiles, fileInfo)
+					}
+				}
+			}
+		}
+	}
+
+	// 构建默认图片路径用于兜底
+	notice, _ := detailResult["notice"].(*model.PatentNotice)
+	imagePath := ""
+	if notice != nil {
+		imagePath = fmt.Sprintf("/tmp/patent_test/%s/%s/%s/000001.tif", notice.TONGZHISBH, notice.TONGZHISBH, notice.TONGZHISBH)
 	}
 
 	result := map[string]interface{}{
 		"imageFiles": imageFiles,
-		"pdfFiles":   []map[string]interface{}{},
-		"otherFiles": []map[string]interface{}{},
-		"totalFiles": 1,
+		"pdfFiles":   pdfFiles,
+		"otherFiles": otherFiles,
+		"totalFiles": len(imageFiles) + len(pdfFiles) + len(otherFiles),
 		"imagePath":  imagePath,
-		"version":    "controller-direct",
+		"version":    "database-based-v2",
 	}
 
 	c.HandleSuccess(w, result)
@@ -313,6 +453,242 @@ func (c *NoticeController) GetNoticePreviewNew(w http.ResponseWriter, r *http.Re
 	if err != nil {
 		c.HandleError(w, err, "获取通知书预览信息失败")
 		return
+	}
+
+	c.HandleSuccess(w, result)
+}
+
+// ServeFile 提供文件访问服务
+func (c *NoticeController) ServeFile(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 获取文件路径参数
+	filePath := c.GetParam(r, "path")
+	if filePath == "" {
+		c.HandleValidationError(w, fmt.Errorf("文件路径不能为空"))
+		return
+	}
+
+	// 获取转换格式参数（可选）
+	convertTo := c.GetParam(r, "convert")
+
+	// 检查文件是否存在
+	if _, err := os.Stat(filePath); os.IsNotExist(err) {
+		http.NotFound(w, r)
+		return
+	}
+
+	// 获取文件扩展名
+	ext := strings.ToLower(filepath.Ext(filePath))
+
+	// 处理TIF文件转换
+	if ext == ".tif" || ext == ".tiff" {
+		if convertTo == "png" || convertTo == "jpeg" || convertTo == "" {
+			c.serveTIFAsImage(w, r, filePath, convertTo)
+			return
+		}
+	}
+
+	// 处理PDF文件
+	if ext == ".pdf" {
+		c.servePDFFile(w, r, filePath)
+		return
+	}
+
+	// 其他文件直接提供
+	c.serveStaticFile(w, r, filePath)
+}
+
+// serveTIFAsImage 将TIF文件转换为浏览器支持的图像格式
+func (c *NoticeController) serveTIFAsImage(w http.ResponseWriter, r *http.Request, filePath string, format string) {
+	// 读取TIF文件
+	file, err := os.Open(filePath)
+	if err != nil {
+		c.HandleError(w, err, "打开TIF文件失败")
+		return
+	}
+	defer file.Close()
+
+	// 解码TIF图像
+	img, err := tiff.Decode(file)
+	if err != nil {
+		c.HandleError(w, err, "解码TIF文件失败")
+		return
+	}
+
+	// 创建输出缓冲区
+	var buf bytes.Buffer
+
+	// 根据请求的格式进行编码
+	switch format {
+	case "jpeg", "jpg":
+		w.Header().Set("Content-Type", "image/jpeg")
+		err = jpeg.Encode(&buf, img, &jpeg.Options{Quality: 90})
+	default: // 默认转换为PNG
+		w.Header().Set("Content-Type", "image/png")
+		err = png.Encode(&buf, img)
+	}
+
+	if err != nil {
+		c.HandleError(w, err, "图像编码失败")
+		return
+	}
+
+	// 设置缓存头
+	w.Header().Set("Cache-Control", "public, max-age=86400") // 缓存1天
+	w.Header().Set("Content-Length", strconv.Itoa(buf.Len()))
+
+	// 写入响应
+	_, err = io.Copy(w, &buf)
+	if err != nil {
+		c.HandleError(w, err, "响应写入失败")
+		return
+	}
+}
+
+// servePDFFile 提供PDF文件服务
+func (c *NoticeController) servePDFFile(w http.ResponseWriter, r *http.Request, filePath string) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		c.HandleError(w, err, "打开PDF文件失败")
+		return
+	}
+	defer file.Close()
+
+	// 获取文件信息
+	stat, err := file.Stat()
+	if err != nil {
+		c.HandleError(w, err, "获取文件信息失败")
+		return
+	}
+
+	// 设置响应头
+	w.Header().Set("Content-Type", "application/pdf")
+	w.Header().Set("Content-Length", strconv.FormatInt(stat.Size(), 10))
+	w.Header().Set("Cache-Control", "public, max-age=86400") // 缓存1天
+
+	// 支持PDF在浏览器中内联显示
+	disposition := c.GetParam(r, "disposition")
+	if disposition == "attachment" {
+		w.Header().Set("Content-Disposition", fmt.Sprintf("attachment; filename=\"%s\"", filepath.Base(filePath)))
+	} else {
+		w.Header().Set("Content-Disposition", "inline")
+	}
+
+	// 复制文件内容到响应
+	_, err = io.Copy(w, file)
+	if err != nil {
+		c.HandleError(w, err, "文件传输失败")
+		return
+	}
+}
+
+// serveStaticFile 提供静态文件服务
+func (c *NoticeController) serveStaticFile(w http.ResponseWriter, r *http.Request, filePath string) {
+	file, err := os.Open(filePath)
+	if err != nil {
+		c.HandleError(w, err, "打开文件失败")
+		return
+	}
+	defer file.Close()
+
+	// 获取文件信息
+	stat, err := file.Stat()
+	if err != nil {
+		c.HandleError(w, err, "获取文件信息失败")
+		return
+	}
+
+	// 设置内容类型
+	ext := strings.ToLower(filepath.Ext(filePath))
+	contentType := c.getContentType(ext)
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Length", strconv.FormatInt(stat.Size(), 10))
+	w.Header().Set("Cache-Control", "public, max-age=86400") // 缓存1天
+
+	// 复制文件内容到响应
+	_, err = io.Copy(w, file)
+	if err != nil {
+		c.HandleError(w, err, "文件传输失败")
+		return
+	}
+}
+
+// getContentType 根据文件扩展名获取内容类型
+func (c *NoticeController) getContentType(ext string) string {
+	contentTypes := map[string]string{
+		".pdf":  "application/pdf",
+		".png":  "image/png",
+		".jpg":  "image/jpeg",
+		".jpeg": "image/jpeg",
+		".gif":  "image/gif",
+		".tif":  "image/tiff",
+		".tiff": "image/tiff",
+		".bmp":  "image/bmp",
+		".txt":  "text/plain",
+		".xml":  "application/xml",
+		".json": "application/json",
+		".zip":  "application/zip",
+	}
+
+	if contentType, exists := contentTypes[ext]; exists {
+		return contentType
+	}
+	return "application/octet-stream"
+}
+
+// GetFilePreview 获取文件预览信息（增强版）
+func (c *NoticeController) GetFilePreview(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 获取ID参数
+	idStr, err := c.GetRequiredParam(r, "id")
+	if err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	id, err := strconv.ParseUint(idStr, 10, 32)
+	if err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	// 调用服务层获取附件信息
+	result, err := c.noticeService.GetNoticePreviewNew(uint(id))
+	if err != nil {
+		c.HandleError(w, err, "获取通知书预览信息失败")
+		return
+	}
+
+	// 增强预览信息，添加可预览的URL
+	if imageFiles, exists := result["imageFiles"].([]map[string]interface{}); exists {
+		for i, file := range imageFiles {
+			if filePath, ok := file["path"].(string); ok {
+				// 为TIF文件添加预览URL
+				if strings.HasSuffix(strings.ToLower(filePath), ".tif") {
+					imageFiles[i]["previewUrl"] = fmt.Sprintf("/api/files/serve?path=%s&convert=png", filePath)
+					imageFiles[i]["downloadUrl"] = fmt.Sprintf("/api/files/serve?path=%s", filePath)
+				} else {
+					imageFiles[i]["previewUrl"] = fmt.Sprintf("/api/files/serve?path=%s", filePath)
+					imageFiles[i]["downloadUrl"] = fmt.Sprintf("/api/files/serve?path=%s&disposition=attachment", filePath)
+				}
+			}
+		}
+	}
+
+	if pdfFiles, exists := result["pdfFiles"].([]map[string]interface{}); exists {
+		for i, file := range pdfFiles {
+			if filePath, ok := file["path"].(string); ok {
+				// 为PDF文件添加预览URL
+				pdfFiles[i]["previewUrl"] = fmt.Sprintf("/api/files/serve?path=%s", filePath)
+				pdfFiles[i]["downloadUrl"] = fmt.Sprintf("/api/files/serve?path=%s&disposition=attachment", filePath)
+			}
+		}
 	}
 
 	c.HandleSuccess(w, result)

@@ -102,7 +102,7 @@ export const noticeApi = {
   
   // 预览通知书
   previewNotice(params) {
-    return api.get('/notice/preview', { params })
+    return api.get('/notice/preview-new', { params })
   }
 }
 

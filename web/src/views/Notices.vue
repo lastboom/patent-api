@@ -1,420 +1,206 @@
 <template>
-  <div class="notices">
+  <div class="macos-page">
+    <!-- 统计卡片区域 -->
+    <el-row :gutter="20" style="margin-bottom: 24px;">
+      <el-col :xs="24" :sm="12" :md="8" :lg="6">
+        <div class="macos-stat-card">
+          <div class="macos-stat-icon">
+            <el-icon><Document /></el-icon>
+          </div>
+          <div class="macos-stat-number">{{ formatNumber(stats.total || 0) }}</div>
+          <div class="macos-stat-label">总通知书数</div>
+        </div>
+      </el-col>
+      <el-col :xs="24" :sm="12" :md="8" :lg="6">
+        <div class="macos-stat-card">
+          <div class="macos-stat-icon">
+            <el-icon><Calendar /></el-icon>
+          </div>
+          <div class="macos-stat-number">{{ formatNumber(stats.today || 0) }}</div>
+          <div class="macos-stat-label">今日通知书</div>
+        </div>
+      </el-col>
+      <el-col :xs="24" :sm="12" :md="8" :lg="6">
+        <div class="macos-stat-card">
+          <div class="macos-stat-icon">
+            <el-icon><Warning /></el-icon>
+          </div>
+          <div class="macos-stat-number">{{ formatNumber(stats.expired || 0) }}</div>
+          <div class="macos-stat-label">即将到期</div>
+        </div>
+      </el-col>
+      <el-col :xs="24" :sm="12" :md="8" :lg="6">
+        <div class="macos-stat-card">
+          <div class="macos-stat-icon">
+            <el-icon><Check /></el-icon>
+          </div>
+          <div class="macos-stat-number">{{ processedPercentage }}%</div>
+          <div class="macos-stat-label">处理进度</div>
+        </div>
+      </el-col>
+    </el-row>
+
     <!-- 搜索区域 -->
-    <el-card class="search-card">
-      <el-form ref="searchForm" :model="searchParams" inline>
-        <el-form-item label="通知书编号">
-          <el-input 
-            v-model="searchParams.tongzhisbh" 
-            placeholder="请输入通知书编号"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item label="申请编号">
-          <el-input 
-            v-model="searchParams.shenqingBH" 
-            placeholder="请输入申请编号"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item label="通知书类型">
-          <el-select 
-            v-model="searchParams.tongzhismc" 
-            placeholder="请选择通知书类型"
-            clearable
-          >
-            <!-- 审查相关 -->
-            <el-option label="第一次审查意见通知书" value="第一次审查意见通知书" />
-            <el-option label="第二次审查意见通知书" value="第二次审查意见通知书" />
-            <el-option label="第三次审查意见通知书" value="第三次审查意见通知书" />
-            <el-option label="第N次审查意见通知书" value="第N次审查意见通知书" />
-            <el-option label="补正通知书" value="补正通知书" />
-            <el-option label="审查意见通知书" value="审查意见通知书" />
-            
-            <!-- 决定相关 -->
-            <el-option label="授权通知书" value="授权通知书" />
-            <el-option label="驳回决定" value="驳回决定" />
-            <el-option label="视为撤回通知书" value="视为撤回通知书" />
-            <el-option label="终止审查通知书" value="终止审查通知书" />
-            
-            <!-- 费用相关 -->
-            <el-option label="缴费通知书" value="缴费通知书" />
-            <el-option label="年费缴费通知书" value="年费缴费通知书" />
-            <el-option label="登记费缴费通知书" value="登记费缴费通知书" />
-            <el-option label="滞纳金缴费通知书" value="滞纳金缴费通知书" />
-            <el-option label="印花税缴费通知书" value="印花税缴费通知书" />
-            
-            <!-- 程序相关 -->
-            <el-option label="受理通知书" value="受理通知书" />
-            <el-option label="初步审查合格通知书" value="初步审查合格通知书" />
-            <el-option label="公布及进入实质审查阶段通知书" value="公布及进入实质审查阶段通知书" />
-            <el-option label="进入实质审查阶段通知书" value="进入实质审查阶段通知书" />
-            <el-option label="专利申请公布通知书" value="专利申请公布通知书" />
-            
-            <!-- 手续相关 -->
-            <el-option label="手续补正通知书" value="手续补正通知书" />
-            <el-option label="优先权恢复通知书" value="优先权恢复通知书" />
-            <el-option label="恢复权利请求审批通知书" value="恢复权利请求审批通知书" />
-            <el-option label="视为未提出通知书" value="视为未提出通知书" />
-            
-            <!-- 其他 -->
-            <el-option label="分案申请通知书" value="分案申请通知书" />
-            <el-option label="转换通知书" value="转换通知书" />
-            <el-option label="更正通知书" value="更正通知书" />
-            <el-option label="办理登记手续通知书" value="办理登记手续通知书" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="发文日期">
-          <el-date-picker
-            v-model="dateRange"
-            type="daterange"
-            range-separator="至"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
-            value-format="YYYY-MM-DD"
-          />
-        </el-form-item>
-        <el-form-item label="费用提醒时间" v-if="isPatentRelated">
-          <el-date-picker
-            v-model="searchParams.feeReminderDate"
-            type="date"
-            placeholder="选择费用提醒日期"
-            value-format="YYYY-MM-DD"
-            clearable
-          />
-        </el-form-item>
-        <el-form-item>
-          <el-button type="primary" @click="handleSearch" :icon="Search">搜索</el-button>
-          <el-button @click="handleReset" :icon="Refresh">重置</el-button>
-        </el-form-item>
-      </el-form>
-    </el-card>
-
-    <!-- 操作栏 -->
-    <el-card class="toolbar-card">
-      <div class="toolbar">
-        <div class="toolbar-left">
-          <el-button 
-            type="primary" 
-            @click="$router.push('/upload')"
-            :icon="Upload"
-          >
-            上传文件
-          </el-button>
-          <el-button 
-            type="danger" 
-            @click="handleBatchDelete"
-            :disabled="!selectedRows.length"
-            :icon="Delete"
-          >
-            批量删除
-          </el-button>
-          <el-button 
-            type="default" 
-            @click="columnSelectorVisible = true"
-            :icon="Setting"
-          >
-            字段设置
-          </el-button>
-        </div>
-        <div class="toolbar-right">
-          <span class="total-count">共 {{ total }} 条记录</span>
-        </div>
+    <div class="macos-card" style="margin-bottom: 24px;">
+      <div class="macos-card-header">
+        <el-icon><Search /></el-icon>
+        搜索筛选
       </div>
-    </el-card>
-
-    <!-- 数据表格 -->
-    <el-card class="table-card">
-      <el-table 
-        v-loading="loading"
-        :data="notices" 
-        stripe
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="55" />
-        
-        <!-- 动态生成的字段列 -->
-        <el-table-column 
-          v-for="column in visibleColumns" 
-          :key="column.key"
-          :prop="column.key"
-          :label="column.label"
-          :width="column.width"
-          :min-width="column.minWidth"
-        >
-          <template #default="{ row }">
-            <!-- 特殊字段处理 -->
-            <span v-if="column.key === 'issue_date' || column.key === 'reply_date' || column.key === 'created_at' || column.key === 'updated_at'">
-              {{ row[column.key] ? formatDate(row[column.key]) : '-' }}
-            </span>
-            <span v-else-if="column.key === 'download_date'">
-              {{ row[column.key] ? formatDate(row[column.key]) : '-' }}
-            </span>
-            <span v-else-if="column.key === 'download_count'">
-              {{ row[column.key] || '0' }}
-            </span>
-            <span v-else-if="column.key === 'export_status'">
-              {{ row[column.key] || '-' }}
-            </span>
-            <el-tag 
-              v-else-if="column.key === 'status'"
-              :type="getStatusType(row.status)"
-              size="small"
-            >
-              {{ row.status || '待处理' }}
-            </el-tag>
-            <span v-else>
-              {{ row[column.key] || '-' }}
-            </span>
-          </template>
-        </el-table-column>
-        
-        <el-table-column label="操作" width="160" fixed="right">
-          <template #default="{ row }">
-            <el-button 
-              type="text" 
-              @click="viewDetail(row)"
-              :icon="View"
-              size="small"
-            >
-              查看
-            </el-button>
-            <el-button 
-              type="text" 
-              @click="previewNotice(row)"
-              :icon="DocumentChecked"
-              size="small"
-            >
-              预览
-            </el-button>
-            <el-button 
-              type="text" 
-              @click="updateStatus(row)"
-              :icon="Edit"
-              size="small"
-            >
-              更新状态
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
-
-      <!-- 分页 -->
-      <div class="pagination">
-        <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.pageSize"
-          :page-sizes="[10, 20, 50, 100]"
-          :total="total"
-          layout="total, sizes, prev, pager, next, jumper"
-          @size-change="handleSizeChange"
-          @current-change="handlePageChange"
-        />
-      </div>
-    </el-card>
-
-    <!-- 状态更新对话框 -->
-    <el-dialog v-model="statusDialogVisible" title="更新状态" width="400px">
-      <el-form :model="statusForm" label-width="80px">
-        <el-form-item label="状态">
-          <el-select v-model="statusForm.status" placeholder="请选择状态">
-            <el-option label="待处理" value="待处理" />
-            <el-option label="处理中" value="处理中" />
-            <el-option label="已完成" value="已完成" />
-            <el-option label="已驳回" value="已驳回" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="备注">
-          <el-input 
-            v-model="statusForm.remark" 
-            type="textarea" 
-            placeholder="请输入备注"
-          />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button @click="statusDialogVisible = false">取消</el-button>
-        <el-button type="primary" @click="confirmUpdateStatus">确定</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 字段选择对话框 -->
-    <el-dialog v-model="columnSelectorVisible" title="字段显示设置" width="500px">
-      <div class="column-selector">
-        <div class="column-selector-header">
-          <span>选择要显示的字段：</span>
-          <div class="column-selector-actions">
-            <el-button size="small" @click="selectAllColumns">全选</el-button>
-            <el-button size="small" @click="deselectAllColumns">全不选</el-button>
-            <el-button size="small" @click="resetDefaultColumns">恢复默认</el-button>
-          </div>
-        </div>
-        <div class="column-selector-content">
-          <el-checkbox-group v-model="selectedColumnKeys" @change="updateColumnVisibility">
-            <div class="column-selector-grid">
-              <el-checkbox 
-                v-for="column in availableColumns" 
-                :key="column.key"
-                :value="column.key"
-                :label="column.label"
-                class="column-selector-item"
-              />
-            </div>
-          </el-checkbox-group>
-        </div>
-      </div>
-      <template #footer>
-        <el-button @click="columnSelectorVisible = false">关闭</el-button>
-      </template>
-    </el-dialog>
-
-    <!-- 全屏预览覆盖层 -->
-    <div v-if="previewDialogVisible" class="fullscreen-preview-overlay" @click="previewDialogVisible = false">
-      <div class="fullscreen-preview-container" @click.stop>
-        <!-- 关闭和下载按钮 -->
-        <div class="preview-controls">
-          <el-button 
-            type="primary" 
-            size="small"
-            @click="downloadCurrentFile"
-            :icon="Download"
-          >
-            下载
-          </el-button>
-          <el-button 
-            size="small"
-            @click="previewDialogVisible = false"
-            :icon="Close"
-          >
-            关闭
-          </el-button>
-        </div>
-
-        <!-- TIF图片文件直接预览 -->
-        <div v-if="previewContent.imageFiles && previewContent.imageFiles.length > 0" class="fullscreen-image-preview">
-          <!-- 单个图片预览 -->
-          <div v-if="previewContent.imageFiles.length === 1" class="fullscreen-single-image">
-            <img 
-              :src="getFilePreviewUrl(previewContent.imageFiles[0])" 
-              :alt="previewContent.imageFiles[0].name"
-              @error="handleImageError"
-              class="fullscreen-image"
+      <div class="macos-card-body">
+        <el-form ref="searchForm" :model="searchParams" inline class="macos-form">
+          <el-form-item label="通知书编号">
+            <el-input 
+              v-model="searchParams.notice_number" 
+              placeholder="请输入通知书编号"
+              clearable
             />
-          </div>
-          
-          <!-- 多个图片滑动预览 -->
-          <div v-else class="fullscreen-multiple-images">
-            <el-carousel 
-              :interval="0" 
-              height="80vh" 
-              indicator-position="outside"
-              arrow="always"
-              type="card"
-            >
-              <el-carousel-item 
-                v-for="(file, index) in previewContent.imageFiles" 
-                :key="index"
-                class="carousel-item"
-              >
-                <div class="fullscreen-carousel-container">
-                  <img 
-                    :src="getFilePreviewUrl(file)" 
-                    :alt="file.name"
-                    @error="handleImageError"
-                    class="fullscreen-carousel-image"
-                  />
-                </div>
-              </el-carousel-item>
-            </el-carousel>
-          </div>
-        </div>
-
-        <!-- PDF文件直接预览 -->
-        <div v-else-if="previewContent.pdfFiles && previewContent.pdfFiles.length > 0" class="fullscreen-pdf-preview">
-          <!-- 单个PDF预览 -->
-          <div v-if="previewContent.pdfFiles.length === 1" class="fullscreen-single-pdf">
-            <iframe 
-              :src="getFilePreviewUrl(previewContent.pdfFiles[0])" 
-              width="100%" 
-              height="80vh"
-              style="border: none; background: white;"
+          </el-form-item>
+          <el-form-item label="申请编号">
+            <el-input 
+              v-model="searchParams.application_number" 
+              placeholder="请输入申请编号"
+              clearable
             />
-          </div>
-          
-          <!-- 多个PDF滑动预览 -->
-          <div v-else class="fullscreen-multiple-pdfs">
-            <el-carousel 
-              :interval="0" 
-              height="80vh" 
-              indicator-position="outside"
-              arrow="always"
-              type="card"
+          </el-form-item>
+          <el-form-item label="通知书类型">
+            <el-select 
+              v-model="searchParams.notice_type" 
+              placeholder="请选择通知书类型"
+              clearable
             >
-              <el-carousel-item 
-                v-for="(file, index) in previewContent.pdfFiles" 
-                :key="index"
-                class="carousel-item"
-              >
-                <div class="fullscreen-carousel-container">
-                  <iframe 
-                    :src="getFilePreviewUrl(file)" 
-                    width="100%" 
-                    height="75vh"
-                    style="border: none;"
-                  />
-                </div>
-              </el-carousel-item>
-            </el-carousel>
-          </div>
-        </div>
-
-        <!-- 其他文件列表 -->
-        <div v-else-if="previewContent.otherFiles && previewContent.otherFiles.length > 0" class="fullscreen-other-files">
-          <div class="fullscreen-file-list">
-            <div 
-              v-for="(file, index) in previewContent.otherFiles" 
-              :key="index" 
-              class="fullscreen-file-item"
+              <!-- 审查相关 -->
+              <el-option label="第一次审查意见通知书" value="第一次审查意见通知书" />
+              <el-option label="第二次审查意见通知书" value="第二次审查意见通知书" />
+              <el-option label="第三次审查意见通知书" value="第三次审查意见通知书" />
+              <el-option label="第N次审查意见通知书" value="第N次审查意见通知书" />
+              <el-option label="补正通知书" value="补正通知书" />
+              <el-option label="审查意见通知书" value="审查意见通知书" />
+              
+              <!-- 决定相关 -->
+              <el-option label="授权通知书" value="授权通知书" />
+              <el-option label="驳回决定" value="驳回决定" />
+              <el-option label="视为撤回通知书" value="视为撤回通知书" />
+              <el-option label="终止审查通知书" value="终止审查通知书" />
+              
+              <!-- 费用相关 -->
+              <el-option label="缴费通知书" value="缴费通知书" />
+              <el-option label="年费缴费通知书" value="年费缴费通知书" />
+              <el-option label="登记费缴费通知书" value="登记费缴费通知书" />
+              <el-option label="滞纳金缴费通知书" value="滞纳金缴费通知书" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="状态">
+            <el-select 
+              v-model="searchParams.status" 
+              placeholder="请选择状态"
+              clearable
             >
-              <el-icon size="60"><Document /></el-icon>
-              <span>{{ file.name || `文件${index + 1}` }}</span>
+              <el-option label="未处理" value="未处理" />
+              <el-option label="处理中" value="处理中" />
+              <el-option label="已完成" value="已完成" />
+              <el-option label="已过期" value="已过期" />
+              <el-option label="已驳回" value="已驳回" />
+            </el-select>
+          </el-form-item>
+          <el-form-item>
+            <div class="macos-actions">
+              <el-button type="primary" @click="handleSearch">
+                <el-icon><Search /></el-icon>
+                搜索
+              </el-button>
+              <el-button @click="handleReset">
+                <el-icon><Refresh /></el-icon>
+                重置
+              </el-button>
             </div>
-          </div>
-        </div>
-
-        <!-- 空状态 -->
-        <div v-else class="fullscreen-empty-state">
-          <el-empty description="暂无可预览的文件" />
-        </div>
+          </el-form-item>
+        </el-form>
       </div>
     </div>
 
-    <!-- 预览对话框 -->
-    <el-dialog 
-      v-model="pdfDialogVisible" 
-      title="PDF预览" 
-      width="90%" 
-      style="max-height: 90vh;"
-    >
-      <div v-if="selectedPDF" class="pdf-dialog">
-        <iframe 
-          :src="getFilePreviewUrl(selectedPDF)" 
-          width="100%" 
-          height="600px"
-          style="border: none;"
-        />
-        <div class="pdf-actions">
-          <el-button type="primary" @click="downloadFile(selectedPDF)">
-            下载PDF
+    <!-- 数据表格 -->
+    <div class="macos-card">
+      <div class="macos-card-header">
+        <el-icon><Document /></el-icon>
+        通知书列表
+        <div style="margin-left: auto;">
+          <el-button type="primary" @click="handleBatchDelete" :disabled="selectedRows.length === 0">
+            <el-icon><Delete /></el-icon>
+            批量删除
           </el-button>
         </div>
       </div>
-    </el-dialog>
+      <div class="macos-card-body">
+        <div class="macos-table">
+          <el-table 
+            :data="notices" 
+            style="width: 100%"
+            @selection-change="handleSelectionChange"
+            v-loading="loading"
+          >
+            <el-table-column type="selection" width="55" />
+            <el-table-column prop="notice_number" label="通知书编号" width="150" />
+            <el-table-column prop="application_number" label="申请编号" width="150" />
+            <el-table-column prop="notice_type" label="通知书类型" width="180">
+              <template #default="scope">
+                <span class="macos-tag info">{{ scope.row.notice_type }}</span>
+              </template>
+            </el-table-column>
+            <el-table-column prop="invention_title" label="发明名称" min-width="200" show-overflow-tooltip />
+            <el-table-column prop="issue_date" label="发文日期" width="120">
+              <template #default="scope">
+                {{ formatDate(scope.row.issue_date) }}
+              </template>
+            </el-table-column>
+            <el-table-column prop="reply_date" label="答复日期" width="120">
+              <template #default="scope">
+                {{ formatDate(scope.row.reply_date) }}
+              </template>
+            </el-table-column>
+            <el-table-column label="状态" width="100">
+              <template #default="scope">
+                <span :class="getStatusClass(scope.row)">
+                  {{ getStatusText(scope.row) }}
+                </span>
+              </template>
+            </el-table-column>
+            <el-table-column label="操作" width="200" fixed="right">
+              <template #default="scope">
+                <div class="table-actions">
+                  <el-button type="primary" size="small" @click="viewDetail(scope.row)">
+                    查看
+                  </el-button>
+                  <el-button type="warning" size="small" @click="editNotice(scope.row)">
+                    编辑
+                  </el-button>
+                  <el-button type="danger" size="small" @click="deleteNotice(scope.row)">
+                    删除
+                  </el-button>
+                </div>
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+        
+        <!-- 分页 -->
+        <div class="macos-pagination">
+          <el-pagination
+            v-model:current-page="currentPage"
+            v-model:page-size="pageSize"
+            :page-sizes="[10, 20, 50, 100]"
+            :total="total"
+            layout="total, sizes, prev, pager, next, jumper"
+            @size-change="handleSizeChange"
+            @current-change="handleCurrentChange"
+          />
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed, watch } from 'vue'
+import { ref, reactive, onMounted, computed, watch, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { noticeApi } from '@/services/api'
@@ -430,7 +216,10 @@ import {
   Document,
   Download,
   Close,
-  Setting
+  Setting,
+  Calendar,
+  Warning,
+  Check
 } from '@element-plus/icons-vue'
 
 const router = useRouter()
@@ -444,10 +233,36 @@ const statusDialogVisible = ref(false)
 const previewDialogVisible = ref(false)
 const previewContent = ref(null)
 const columnSelectorVisible = ref(false)
+const stats = ref({})
+
+// 分页变量
+const currentPage = ref(1)
+const pageSize = ref(20)
 
 // 新增的预览相关变量
 const pdfDialogVisible = ref(false)
 const selectedPDF = ref(null)
+
+// PDF预览高度计算
+const pdfViewerHeight = ref('80vh')
+const pdfCarouselHeight = ref('75vh')
+
+// 计算PDF预览的合适高度
+const calculatePdfHeight = () => {
+  const windowHeight = window.innerHeight
+  const controlsHeight = 80 // 预览控制按钮的高度
+  const padding = 40 // 上下边距
+  
+  // 计算可用的高度
+  const availableHeight = windowHeight - controlsHeight - padding
+  
+  // 设置PDF预览高度（最小600px，最大不超过可用高度）
+  const pdfHeight = Math.max(600, Math.min(availableHeight, windowHeight * 0.85))
+  const carouselHeight = Math.max(550, Math.min(availableHeight - 50, windowHeight * 0.8))
+  
+  pdfViewerHeight.value = `${pdfHeight}px`
+  pdfCarouselHeight.value = `${carouselHeight}px`
+}
 
 // 字段配置
 const availableColumns = ref([
@@ -485,20 +300,17 @@ const initSelectedColumns = () => {
 
 // 搜索参数
 const searchParams = reactive({
-  tongzhisbh: '',
-  shenqingBH: '',
-  tongzhismc: '',
+  notice_number: '',
+  application_number: '',
+  notice_type: '',
   keyword: '',
-  feeReminderDate: ''
+  feeReminderDate: '',
+  status: '' // 新增状态搜索参数
 })
 
 const dateRange = ref([])
 
-// 分页参数
-const pagination = reactive({
-  page: 1,
-  pageSize: 20
-})
+// 分页参数已通过currentPage和pageSize处理
 
 // 状态表单
 const statusForm = reactive({
@@ -510,8 +322,8 @@ const statusForm = reactive({
 // 搜索参数计算属性
 const queryParams = computed(() => {
   const params = {
-    page: pagination.page,
-    pageSize: pagination.pageSize,
+    page: currentPage.value,
+    pageSize: pageSize.value,
     ...searchParams
   }
   
@@ -550,8 +362,38 @@ const isPatentRelated = computed(() => {
     '授权通知书',
     '办理登记手续通知书'
   ]
-  return patentTypes.includes(searchParams.tongzhismc)
+  return patentTypes.includes(searchParams.notice_type)
 })
+
+// 统计数据相关计算属性
+const processedPercentage = computed(() => {
+  if (!stats.value.total || stats.value.total === 0) return 0
+  const processed = notices.value.filter(notice => 
+    notice.status === '已完成' || notice.status === '已处理'
+  ).length
+  return Math.round((processed / stats.value.total) * 100)
+})
+
+// 格式化数字显示
+const formatNumber = (num) => {
+  if (num >= 10000) {
+    return (num / 10000).toFixed(1) + 'w'
+  } else if (num >= 1000) {
+    return (num / 1000).toFixed(1) + 'k'
+  }
+  return num.toString()
+}
+
+// 获取统计数据
+const getStats = async () => {
+  try {
+    const response = await noticeApi.getStats()
+    stats.value = response.data || response
+    console.log('统计数据:', stats.value)
+  } catch (error) {
+    console.error('获取统计数据失败:', error)
+  }
+}
 
 // 获取通知书列表
 const getNotices = async () => {
@@ -559,8 +401,8 @@ const getNotices = async () => {
   try {
     console.log('请求参数:', queryParams.value) // 详细调试日志
     console.log('分页信息:', {
-      当前页: pagination.page,
-      页大小: pagination.pageSize,
+      当前页: currentPage.value,
+      页大小: pageSize.value,
       计算属性: queryParams.value
     })
     
@@ -568,42 +410,23 @@ const getNotices = async () => {
     console.log('API响应:', response) // 调试日志
     
     // 处理响应数据 - 修复数据解析逻辑
-    let data = response
-    if (response.data) {
-      data = response.data
-    }
-    
-    // 确保正确解析分页数据结构
-    if (Array.isArray(data)) {
-      // 如果data直接是数组，说明是旧格式
-      notices.value = data
-      total.value = response.total || data.length
-    } else if (data.list || data.items) {
-      // 如果有list或items字段
-      notices.value = data.list || data.items
-      total.value = data.total || notices.value.length
+    // API返回格式: { code: 200, data: [...], total: 2810, page: 1, pageSize: 20 }
+    if (response.success && Array.isArray(response.data)) {
+      notices.value = response.data
+      total.value = response.total || 0
+      currentPage.value = response.page || 1
+      pageSize.value = response.pageSize || 20
     } else {
-      // 其他情况
+      // 兼容其他格式
       notices.value = []
       total.value = 0
-    }
-    
-    // 同步分页信息
-    if (response.page) {
-      pagination.page = response.page
-    }
-    if (response.pageSize) {
-      pagination.pageSize = response.pageSize
-    }
-    if (response.total) {
-      total.value = response.total
     }
     
     console.log('解析后的数据:', {
       列表长度: notices.value.length,
       总数: total.value,
-      当前页: pagination.page,
-      页大小: pagination.pageSize,
+      当前页: currentPage.value,
+      页大小: pageSize.value,
       API页数: response.page,
       API总数: response.total,
       第一条数据: notices.value[0]
@@ -620,7 +443,7 @@ const getNotices = async () => {
 
 // 搜索
 const handleSearch = () => {
-  pagination.page = 1
+  currentPage.value = 1
   console.log('搜索 - 重置页码为1')
   getNotices()
 }
@@ -631,22 +454,22 @@ const handleReset = () => {
     searchParams[key] = ''
   })
   dateRange.value = []
-  pagination.page = 1
+  currentPage.value = 1
   console.log('重置 - 清空搜索条件，重置页码为1')
   getNotices()
 }
 
 // 分页变化
-const handlePageChange = (newPage) => {
-  console.log('页码变化:', pagination.page, '->', newPage)
-  pagination.page = newPage
+const handleCurrentChange = (newPage) => {
+  console.log('页码变化:', currentPage.value, '->', newPage)
+  currentPage.value = newPage
   getNotices()
 }
 
 const handleSizeChange = (newSize) => {
-  console.log('页大小变化:', pagination.pageSize, '->', newSize)
-  pagination.pageSize = newSize
-  pagination.page = 1
+  console.log('页大小变化:', pageSize.value, '->', newSize)
+  pageSize.value = newSize
+  currentPage.value = 1
   getNotices()
 }
 
@@ -658,6 +481,39 @@ const handleSelectionChange = (selection) => {
 // 查看详情
 const viewDetail = (row) => {
   router.push(`/notice/${row.id}`)
+}
+
+// 编辑通知书
+const editNotice = (row) => {
+  ElMessage.info('编辑功能开发中...')
+}
+
+// 获取状态样式类
+const getStatusClass = (row) => {
+  const replyDate = row.reply_date
+  if (!replyDate) return 'macos-tag warning'
+  
+  const now = new Date()
+  const reply = new Date(replyDate)
+  const diffDays = Math.ceil((reply - now) / (1000 * 60 * 60 * 24))
+  
+  if (diffDays <= 0) return 'macos-tag danger'
+  if (diffDays <= 7) return 'macos-tag warning'
+  return 'macos-tag success'
+}
+
+// 获取状态文本
+const getStatusText = (row) => {
+  const replyDate = row.reply_date
+  if (!replyDate) return '待处理'
+  
+  const now = new Date()
+  const reply = new Date(replyDate)
+  const diffDays = Math.ceil((reply - now) / (1000 * 60 * 60 * 24))
+  
+  if (diffDays <= 0) return '已到期'
+  if (diffDays <= 7) return `${diffDays}天后到期`
+  return '正常'
 }
 
 // 预览通知书
@@ -680,6 +536,11 @@ const previewNotice = async (row) => {
     
     previewContent.value = data
     previewDialogVisible.value = true
+    
+    // 重新计算PDF预览高度
+    setTimeout(() => {
+      calculatePdfHeight()
+    }, 100)
     
     // 验证预览内容
     console.log('预览内容设置完成:', {
@@ -907,10 +768,366 @@ const resetDefaultColumns = () => {
 onMounted(() => {
   initSelectedColumns()
   getNotices()
+  getStats()
+  
+  // 初始化PDF预览高度
+  calculatePdfHeight()
+  
+  // 监听窗口大小变化
+  window.addEventListener('resize', calculatePdfHeight)
+})
+
+// 在组件卸载时清理事件监听器
+onUnmounted(() => {
+  window.removeEventListener('resize', calculatePdfHeight)
 })
 </script>
 
 <style scoped>
+/* macOS风格样式 */
+.macos-page {
+  padding: 20px;
+  background: #f5f7fa;
+  min-height: 100vh;
+}
+
+.macos-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.macos-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.macos-stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.macos-stat-card:hover::before {
+  opacity: 1;
+}
+
+.macos-stat-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+  position: relative;
+  z-index: 1;
+}
+
+.macos-stat-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 8px;
+  position: relative;
+  z-index: 1;
+}
+
+.macos-stat-label {
+  font-size: 14px;
+  color: #7f8c8d;
+  font-weight: 500;
+  position: relative;
+  z-index: 1;
+}
+
+.macos-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.macos-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+}
+
+.macos-card-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(248, 249, 250, 0.8) 100%);
+  font-weight: 600;
+  color: #2c3e50;
+  font-size: 16px;
+}
+
+.macos-card-header .el-icon {
+  color: #667eea;
+  font-size: 20px;
+}
+
+.macos-card-body {
+  padding: 24px;
+  flex-grow: 1;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.macos-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px;
+  align-items: flex-end;
+}
+
+.macos-form .el-form-item {
+  margin-bottom: 0;
+  flex: 1;
+  min-width: 200px;
+}
+
+.macos-form .el-form-item__label {
+  color: #2c3e50;
+  font-weight: 500;
+  font-size: 14px;
+}
+
+/* 统一Element Plus组件的macOS风格 */
+.el-input__wrapper {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.el-input__wrapper:hover {
+  border-color: rgba(102, 126, 234, 0.3);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.1);
+}
+
+.el-input__wrapper.is-focus {
+  border-color: #667eea;
+  box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+}
+
+.el-select .el-input__wrapper {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+}
+
+.el-button {
+  border-radius: 12px;
+  font-weight: 500;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  backdrop-filter: blur(10px);
+  position: relative;
+  overflow: hidden;
+}
+
+.el-button::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.2) 0%, rgba(255, 255, 255, 0.1) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.el-button:hover::before {
+  opacity: 1;
+}
+
+.el-button--primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+}
+
+.el-button--primary:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(102, 126, 234, 0.4);
+}
+
+.el-button--default {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  color: #2c3e50;
+  backdrop-filter: blur(10px);
+}
+
+.el-button--default:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.el-table {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.el-table__header {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(248, 249, 250, 0.9) 100%);
+}
+
+.el-table th {
+  background: transparent;
+  color: #2c3e50;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.el-table td {
+  border-bottom: 1px solid rgba(0, 0, 0, 0.03);
+}
+
+.el-table__row:hover {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.el-pagination {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+}
+
+.el-pagination .el-pager li {
+  background: rgba(255, 255, 255, 0.9);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  border-radius: 8px;
+  backdrop-filter: blur(10px);
+  transition: all 0.3s ease;
+}
+
+.el-pagination .el-pager li:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.el-pagination .el-pager li.is-active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+}
+
+/* 玻璃效果工具类 */
+.glass-effect {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(20px);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.hover-lift {
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.hover-lift:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.15);
+}
+
+/* 渐变背景 */
+.gradient-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+}
+
+.gradient-success {
+  background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+}
+
+.gradient-warning {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+}
+
+.gradient-danger {
+  background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);
+}
+
+/* 统一圆角 */
+.rounded-xl {
+  border-radius: 16px;
+}
+
+.rounded-lg {
+  border-radius: 12px;
+}
+
+.rounded-md {
+  border-radius: 8px;
+}
+
+/* 统一阴影 */
+.shadow-sm {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.shadow-md {
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.shadow-lg {
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
+}
+
+/* 动画效果 */
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-in-out;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.animate-slide-up {
+  animation: slideUp 0.3s ease-out;
+}
+
+@keyframes slideUp {
+  from { transform: translateY(10px); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
 .notices {
   padding: 0;
 }
@@ -1345,6 +1562,13 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
+  padding: 10px;
+  box-sizing: border-box;
+}
+
+.fullscreen-single-pdf iframe {
+  border-radius: 8px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.3);
 }
 
 .fullscreen-multiple-images,
@@ -1398,5 +1622,60 @@ onMounted(() => {
   align-items: center;
   justify-content: center;
   color: white;
+}
+
+.stats-row {
+  margin-bottom: 20px;
+}
+
+.stat-card {
+  height: 120px;
+}
+
+.stat-content {
+  display: flex;
+  align-items: center;
+  height: 100%;
+}
+
+.stat-icon {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-right: 20px;
+  font-size: 24px;
+  color: #fff;
+}
+
+.stat-icon.total {
+  background: linear-gradient(45deg, #409eff, #66d9ef);
+}
+
+.stat-icon.today {
+  background: linear-gradient(45deg, #67c23a, #95d475);
+}
+
+.stat-icon.expired {
+  background: linear-gradient(45deg, #f56c6c, #ff7875);
+}
+
+.stat-icon.processed {
+  background: linear-gradient(45deg, #e6a23c, #f7ba2a);
+}
+
+.stat-info h3 {
+  margin: 0 0 8px 0;
+  font-size: 28px;
+  font-weight: bold;
+  color: #303133;
+}
+
+.stat-info p {
+  margin: 0;
+  color: #606266;
+  font-size: 14px;
 }
 </style> 

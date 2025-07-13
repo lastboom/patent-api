@@ -1,24 +1,69 @@
 <template>
-  <div class="fee-schedules">
-    <!-- 头部操作栏 -->
-    <el-card class="header-card">
-      <div class="header-actions">
-        <div class="left-actions">
-          <el-button type="primary" @click="showAddDialog" :icon="Plus">
+  <div class="macos-page">
+    <!-- 统计卡片 -->
+    <div class="macos-stats-grid">
+      <div class="macos-stat-card">
+        <div class="stat-icon">
+          <el-icon><Calendar /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-number">{{ stats.totalSchedules || 0 }}</div>
+          <div class="stat-label">缴费计划总数</div>
+        </div>
+      </div>
+      <div class="macos-stat-card">
+        <div class="stat-icon">
+          <el-icon><Check /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-number">{{ stats.completedSchedules || 0 }}</div>
+          <div class="stat-label">已完成计划</div>
+        </div>
+      </div>
+      <div class="macos-stat-card">
+        <div class="stat-icon">
+          <el-icon><Clock /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-number">{{ stats.pendingSchedules || 0 }}</div>
+          <div class="stat-label">待执行计划</div>
+        </div>
+      </div>
+      <div class="macos-stat-card">
+        <div class="stat-icon">
+          <el-icon><Warning /></el-icon>
+        </div>
+        <div class="stat-content">
+          <div class="stat-number">{{ stats.upcomingSchedules || 0 }}</div>
+          <div class="stat-label">即将到期</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 操作区域 -->
+    <div class="macos-card">
+      <div class="macos-card-header">
+        <h3>缴费计划管理</h3>
+        <div class="macos-actions">
+          <el-button class="macos-button primary" @click="showAddDialog" :icon="Plus">
             新增缴费计划
           </el-button>
-          <el-button @click="refreshData" :icon="Refresh">
+          <el-button class="macos-button" @click="refreshData" :icon="Refresh">
             刷新
           </el-button>
-          <el-button @click="exportData" :icon="Download">
+          <el-button class="macos-button" @click="exportData" :icon="Download">
             导出
           </el-button>
-          <el-button type="warning" @click="getUpcomingSchedules" :icon="Warning">
+          <el-button class="macos-button warning" @click="getUpcomingSchedules" :icon="Warning">
             即将到期
           </el-button>
         </div>
-        <div class="right-actions">
-          <el-select v-model="filterType" placeholder="筛选类型" style="width: 120px; margin-right: 10px">
+      </div>
+
+      <!-- 搜索区域 -->
+      <div class="macos-search-section">
+        <div class="search-row">
+          <el-select v-model="filterType" placeholder="筛选类型" class="macos-select">
             <el-option label="全部" value="" />
             <el-option label="发明专利" value="invention" />
             <el-option label="实用新型" value="utility_model" />
@@ -29,7 +74,7 @@
             placeholder="搜索申请编号..."
             @keyup.enter="searchSchedules"
             clearable
-            style="width: 250px"
+            class="macos-input"
           >
             <template #append>
               <el-button @click="searchSchedules" :icon="Search" />
@@ -37,149 +82,63 @@
           </el-input>
         </div>
       </div>
-    </el-card>
 
-    <!-- 统计卡片 -->
-    <el-row :gutter="20" class="stats-row">
-      <el-col :span="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon total">
-              <el-icon><Calendar /></el-icon>
-            </div>
-            <div class="stat-info">
-              <h3>{{ stats.totalSchedules || 0 }}</h3>
-              <p>缴费计划总数</p>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon pending">
-              <el-icon><Clock /></el-icon>
-            </div>
-            <div class="stat-info">
-              <h3>{{ stats.pendingCount || 0 }}</h3>
-              <p>待缴费</p>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon upcoming">
-              <el-icon><Warning /></el-icon>
-            </div>
-            <div class="stat-info">
-              <h3>{{ stats.upcomingCount || 0 }}</h3>
-              <p>即将到期</p>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-      <el-col :span="6">
-        <el-card class="stat-card">
-          <div class="stat-content">
-            <div class="stat-icon completed">
-              <el-icon><Check /></el-icon>
-            </div>
-            <div class="stat-info">
-              <h3>{{ stats.completedCount || 0 }}</h3>
-              <p>已完成</p>
-            </div>
-          </div>
-        </el-card>
-      </el-col>
-    </el-row>
-
-    <!-- 缴费计划列表 -->
-    <el-card class="table-card">
-      <template #header>
-        <div class="card-header">
-          <span>缴费计划列表</span>
-          <el-tag type="info">共 {{ total }} 条记录</el-tag>
-        </div>
-      </template>
-
-      <el-table 
-        :data="feeSchedules" 
-        v-loading="loading"
-        stripe
-        @selection-change="handleSelectionChange"
-      >
-        <el-table-column type="selection" width="55" />
-        <el-table-column prop="id" label="ID" width="80" />
-        <el-table-column prop="shenqingbh" label="申请编号" width="150" />
-        <el-table-column prop="patent_type" label="专利类型" width="100">
-          <template #default="{ row }">
-            <el-tag :type="getPatentTypeTag(row.patent_type)">
-              {{ getPatentTypeText(row.patent_type) }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="application_date" label="申请日期" width="120">
-          <template #default="{ row }">
-            {{ formatDate(row.application_date) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="grant_date" label="授权日期" width="120">
-          <template #default="{ row }">
-            {{ formatDate(row.grant_date) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="first_annual_fee_year" label="首次年费年度" width="120" />
-        <el-table-column prop="last_fee_year" label="最后缴费年度" width="120" />
-        <el-table-column prop="expiry_date" label="专利到期日" width="120">
-          <template #default="{ row }">
-            {{ formatDate(row.expiry_date) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="is_active" label="是否有效" width="100">
-          <template #default="{ row }">
-            <el-tag :type="row.is_active ? 'success' : 'info'">
-              {{ row.is_active ? '有效' : '无效' }}
-            </el-tag>
-          </template>
-        </el-table-column>
-        <el-table-column prop="created_at" label="创建时间" width="160">
-          <template #default="{ row }">
-            {{ formatDateTime(row.created_at) }}
-          </template>
-        </el-table-column>
-        <el-table-column prop="updated_at" label="更新时间" width="160">
-          <template #default="{ row }">
-            {{ formatDateTime(row.updated_at) }}
-          </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button type="text" @click="viewSchedule(row)" :icon="View" size="small">
-              查看
-            </el-button>
-            <el-button type="text" @click="editSchedule(row)" :icon="Edit" size="small">
-              编辑
-            </el-button>
-            <el-button 
-              type="text" 
-              @click="deleteSchedule(row)" 
-              :icon="Delete" 
-              size="small"
-              style="color: #f56c6c"
-            >
-              删除
-            </el-button>
-          </template>
-        </el-table-column>
-      </el-table>
+      <!-- 表格 -->
+      <div class="macos-table-container">
+        <el-table
+          :data="feeSchedules"
+          v-loading="loading"
+          class="macos-table"
+          height="500"
+          @selection-change="handleSelectionChange"
+        >
+          <el-table-column type="selection" width="55" />
+          <el-table-column prop="shenqingbh" label="申请编号" width="150" />
+          <el-table-column prop="patent_type" label="专利类型" width="120" />
+          <el-table-column prop="fee_type" label="费用类型" width="120" />
+          <el-table-column prop="amount" label="费用金额" width="120">
+            <template #default="{ row }">
+              <span class="amount">¥{{ row.amount }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="due_date" label="到期日期" width="120">
+            <template #default="{ row }">
+              {{ formatDate(row.due_date) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="reminder_date" label="提醒日期" width="120">
+            <template #default="{ row }">
+              {{ formatDate(row.reminder_date) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="100">
+            <template #default="{ row }">
+              <el-tag :type="getStatusType(row.status)" class="macos-tag">
+                {{ row.status }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="180" fixed="right">
+            <template #default="{ row }">
+              <el-button size="small" @click="viewSchedule(row)" :icon="View">
+                查看
+              </el-button>
+              <el-button size="small" type="primary" @click="editSchedule(row)" :icon="Edit">
+                编辑
+              </el-button>
+              <el-button size="small" type="danger" @click="deleteSchedule(row)" :icon="Delete">
+                删除
+              </el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
 
       <!-- 分页 -->
-      <div class="pagination">
+      <div class="macos-pagination">
         <el-pagination
-          v-model:current-page="pagination.page"
-          v-model:page-size="pagination.pageSize"
+          v-model:current-page="currentPage"
+          v-model:page-size="pageSize"
           :page-sizes="[10, 20, 50, 100]"
           :total="total"
           layout="total, sizes, prev, pager, next, jumper"
@@ -187,148 +146,111 @@
           @current-change="handleCurrentChange"
         />
       </div>
-    </el-card>
+    </div>
 
     <!-- 新增/编辑对话框 -->
-    <el-dialog 
-      v-model="dialogVisible" 
-      :title="dialogMode === 'add' ? '新增缴费计划' : '编辑缴费计划'"
-      width="700px"
-      @close="resetForm"
+    <el-dialog
+      v-model="dialogVisible"
+      :title="isEditing ? '编辑缴费计划' : '新增缴费计划'"
+      width="600px"
+      class="macos-dialog"
     >
-      <el-form 
-        ref="formRef" 
-        :model="formData" 
-        :rules="formRules" 
+      <el-form
+        ref="formRef"
+        :model="form"
+        :rules="rules"
         label-width="120px"
+        class="macos-form"
       >
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="申请编号" prop="shenqingbh">
-              <el-input v-model="formData.shenqingbh" placeholder="请输入申请编号" />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="专利类型" prop="patent_type">
-              <el-select v-model="formData.patent_type" placeholder="请选择专利类型">
-                <el-option label="发明专利" value="invention" />
-                <el-option label="实用新型" value="utility_model" />
-                <el-option label="外观设计" value="design" />
-              </el-select>
-            </el-form-item>
-          </el-col>
-        </el-row>
-        
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="申请日期" prop="application_date">
-              <el-date-picker
-                v-model="formData.application_date"
-                type="date"
-                placeholder="选择申请日期"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="授权日期" prop="grant_date">
-              <el-date-picker
-                v-model="formData.grant_date"
-                type="date"
-                placeholder="选择授权日期"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="首次年费年度" prop="first_annual_fee_year">
-              <el-input-number 
-                v-model="formData.first_annual_fee_year" 
-                :min="1" 
-                :max="20"
-                placeholder="请输入首次年费年度"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="最后缴费年度" prop="last_fee_year">
-              <el-input-number 
-                v-model="formData.last_fee_year" 
-                :min="1" 
-                :max="20"
-                placeholder="请输入最后缴费年度"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        
-        <el-row :gutter="20">
-          <el-col :span="12">
-            <el-form-item label="专利到期日" prop="expiry_date">
-              <el-date-picker
-                v-model="formData.expiry_date"
-                type="date"
-                placeholder="选择专利到期日"
-                style="width: 100%"
-              />
-            </el-form-item>
-          </el-col>
-          <el-col :span="12">
-            <el-form-item label="是否有效" prop="is_active">
-              <el-switch v-model="formData.is_active" />
-            </el-form-item>
-          </el-col>
-        </el-row>
-        
-        <el-form-item label="备注" prop="notes">
-          <el-input 
-            v-model="formData.notes" 
-            type="textarea" 
+        <el-form-item label="申请编号" prop="shenqingbh">
+          <el-input v-model="form.shenqingbh" placeholder="请输入申请编号" />
+        </el-form-item>
+        <el-form-item label="专利类型" prop="patent_type">
+          <el-select v-model="form.patent_type" placeholder="请选择专利类型">
+            <el-option label="发明专利" value="invention" />
+            <el-option label="实用新型" value="utility_model" />
+            <el-option label="外观设计" value="design" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="费用类型" prop="fee_type">
+          <el-select v-model="form.fee_type" placeholder="请选择费用类型">
+            <el-option label="申请费" value="application_fee" />
+            <el-option label="实质审查费" value="examination_fee" />
+            <el-option label="年费" value="annual_fee" />
+            <el-option label="印花税" value="stamp_duty" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="费用金额" prop="amount">
+          <el-input-number
+            v-model="form.amount"
+            :min="0"
+            :precision="2"
+            placeholder="请输入费用金额"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="到期日期" prop="due_date">
+          <el-date-picker
+            v-model="form.due_date"
+            type="date"
+            placeholder="请选择到期日期"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="提醒日期" prop="reminder_date">
+          <el-date-picker
+            v-model="form.reminder_date"
+            type="date"
+            placeholder="请选择提醒日期"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="状态" prop="status">
+          <el-select v-model="form.status" placeholder="请选择状态">
+            <el-option label="待执行" value="pending" />
+            <el-option label="已完成" value="completed" />
+            <el-option label="已取消" value="cancelled" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="备注" prop="remarks">
+          <el-input
+            v-model="form.remarks"
+            type="textarea"
             :rows="3"
-            placeholder="请输入备注信息" 
+            placeholder="请输入备注"
           />
         </el-form-item>
       </el-form>
-      
       <template #footer>
-        <span class="dialog-footer">
+        <div class="macos-dialog-footer">
           <el-button @click="dialogVisible = false">取消</el-button>
-          <el-button type="primary" @click="submitForm" :loading="submitting">
-            {{ dialogMode === 'add' ? '新增' : '更新' }}
-          </el-button>
-        </span>
+          <el-button type="primary" @click="submitForm">确定</el-button>
+        </div>
       </template>
     </el-dialog>
 
-    <!-- 查看详情对话框 -->
-    <el-dialog v-model="viewDialogVisible" title="缴费计划详情" width="700px">
-      <div v-if="selectedSchedule" class="schedule-detail">
+    <!-- 详情对话框 -->
+    <el-dialog
+      v-model="detailDialogVisible"
+      title="缴费计划详情"
+      width="600px"
+      class="macos-dialog"
+    >
+      <div class="schedule-detail" v-if="selectedSchedule">
         <el-descriptions :column="2" border>
-          <el-descriptions-item label="计划ID">{{ selectedSchedule.id }}</el-descriptions-item>
           <el-descriptions-item label="申请编号">{{ selectedSchedule.shenqingbh }}</el-descriptions-item>
-          <el-descriptions-item label="专利类型">
-            <el-tag :type="getPatentTypeTag(selectedSchedule.patent_type)">
-              {{ getPatentTypeText(selectedSchedule.patent_type) }}
+          <el-descriptions-item label="专利类型">{{ selectedSchedule.patent_type }}</el-descriptions-item>
+          <el-descriptions-item label="费用类型">{{ selectedSchedule.fee_type }}</el-descriptions-item>
+          <el-descriptions-item label="费用金额">¥{{ selectedSchedule.amount }}</el-descriptions-item>
+          <el-descriptions-item label="到期日期">{{ formatDate(selectedSchedule.due_date) }}</el-descriptions-item>
+          <el-descriptions-item label="提醒日期">{{ formatDate(selectedSchedule.reminder_date) }}</el-descriptions-item>
+          <el-descriptions-item label="状态">
+            <el-tag :type="getStatusType(selectedSchedule.status)">
+              {{ selectedSchedule.status }}
             </el-tag>
           </el-descriptions-item>
-          <el-descriptions-item label="申请日期">{{ selectedSchedule.application_date }}</el-descriptions-item>
-          <el-descriptions-item label="授权日期">{{ selectedSchedule.grant_date }}</el-descriptions-item>
-          <el-descriptions-item label="首次年费年度">{{ selectedSchedule.first_annual_fee_year || '无' }}</el-descriptions-item>
-          <el-descriptions-item label="最后缴费年度">{{ selectedSchedule.last_fee_year || '无' }}</el-descriptions-item>
-          <el-descriptions-item label="专利到期日">{{ selectedSchedule.expiry_date || '无' }}</el-descriptions-item>
-          <el-descriptions-item label="是否有效">
-            <el-tag :type="selectedSchedule.is_active ? 'success' : 'info'">
-              {{ selectedSchedule.is_active ? '有效' : '无效' }}
-            </el-tag>
-          </el-descriptions-item>
-          <el-descriptions-item label="创建时间">{{ selectedSchedule.created_at }}</el-descriptions-item>
-          <el-descriptions-item label="更新时间">{{ selectedSchedule.updated_at }}</el-descriptions-item>
-          <el-descriptions-item label="备注" :span="2">{{ selectedSchedule.notes || '无' }}</el-descriptions-item>
+          <el-descriptions-item label="创建时间">{{ formatDate(selectedSchedule.created_at) }}</el-descriptions-item>
+          <el-descriptions-item label="备注" :span="2">{{ selectedSchedule.remarks || '-' }}</el-descriptions-item>
         </el-descriptions>
       </div>
     </el-dialog>
@@ -598,6 +520,16 @@ const getPatentTypeText = (type) => {
   return textMap[type] || type
 }
 
+// 获取状态类型标签
+const getStatusType = (status) => {
+  const typeMap = {
+    'pending': 'warning',
+    'completed': 'success',
+    'cancelled': 'info'
+  }
+  return typeMap[status] || 'info'
+}
+
 // 初始化
 onMounted(() => {
   getFeeSchedules()
@@ -606,43 +538,36 @@ onMounted(() => {
 </script>
 
 <style scoped>
-.fee-schedules {
-  padding: 0;
+/* macOS风格样式 */
+.macos-page {
+  padding: 20px;
+  background: #f5f7fa;
+  min-height: 100vh;
 }
 
-.header-card {
-  margin-bottom: 20px;
+.macos-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+  gap: 20px;
+  margin-bottom: 24px;
 }
 
-.header-actions {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.left-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.right-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stats-row {
-  margin-bottom: 20px;
-}
-
-.stat-card {
-  height: 120px;
-}
-
-.stat-content {
+.macos-stat-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
   display: flex;
   align-items: center;
-  height: 100%;
+  gap: 16px;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+}
+
+.macos-stat-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
 }
 
 .stat-icon {
@@ -652,62 +577,206 @@ onMounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  margin-right: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
   font-size: 24px;
-  color: #fff;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
 }
 
-.stat-icon.total {
-  background: linear-gradient(45deg, #409eff, #66d9ef);
+.stat-content {
+  flex: 1;
 }
 
-.stat-icon.pending {
-  background: linear-gradient(45deg, #e6a23c, #f7ba2a);
+.stat-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 4px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
 }
 
-.stat-icon.upcoming {
-  background: linear-gradient(45deg, #f56c6c, #ff7875);
-}
-
-.stat-icon.completed {
-  background: linear-gradient(45deg, #67c23a, #95d475);
-}
-
-.stat-info h3 {
-  margin: 0 0 8px 0;
-  font-size: 28px;
-  font-weight: bold;
-  color: #303133;
-}
-
-.stat-info p {
-  margin: 0;
-  color: #606266;
+.stat-label {
   font-size: 14px;
+  color: #64748b;
+  font-weight: 500;
 }
 
-.table-card {
-  margin-bottom: 20px;
+.macos-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
-.card-header {
+.macos-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+}
+
+.macos-card-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  padding: 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(248, 249, 250, 0.8) 100%);
 }
 
-.pagination {
-  margin-top: 20px;
-  text-align: right;
+.macos-card-header h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  color: #2c3e50;
+}
+
+.macos-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.macos-button {
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  backdrop-filter: blur(10px);
+  border: 1px solid rgba(0, 0, 0, 0.1);
+  background: rgba(255, 255, 255, 0.9);
+}
+
+.macos-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+}
+
+.macos-button.primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  border: none;
+}
+
+.macos-button.warning {
+  background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+  color: white;
+  border: none;
+}
+
+.macos-search-section {
+  padding: 0 24px 24px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.search-row {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+}
+
+.macos-select {
+  width: 150px;
+}
+
+.macos-input {
+  flex: 1;
+  max-width: 300px;
+}
+
+.macos-table-container {
+  padding: 0 24px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.macos-table {
+  background: transparent;
+}
+
+.macos-table .el-table__header {
+  background: rgba(248, 249, 250, 0.8);
+}
+
+.macos-table .el-table__body tr:hover {
+  background: rgba(102, 126, 234, 0.05);
+}
+
+.macos-tag {
+  border-radius: 8px;
+  font-weight: 500;
+  padding: 4px 12px;
+}
+
+.amount {
+  font-weight: 600;
+  color: #27ae60;
+}
+
+.macos-pagination {
+  padding: 24px;
+  display: flex;
+  justify-content: flex-end;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.macos-dialog {
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.macos-dialog .el-dialog__header {
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(248, 249, 250, 0.8) 100%);
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.macos-dialog .el-dialog__body {
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.macos-form .el-form-item {
+  margin-bottom: 20px;
+}
+
+.macos-dialog-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 20px 24px;
+  background: rgba(248, 249, 250, 0.8);
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .schedule-detail {
   padding: 20px 0;
 }
 
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .macos-stats-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .macos-card-header {
+    flex-direction: column;
+    gap: 16px;
+    align-items: flex-start;
+  }
+  
+  .search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .macos-select,
+  .macos-input {
+    width: 100%;
+    max-width: none;
+  }
 }
 </style> 

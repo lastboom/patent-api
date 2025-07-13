@@ -9,7 +9,8 @@ export function useTable(options = {}) {
     searchFilters = [],
     defaultSearchForm = {},
     autoLoad = true,
-    pageSize = 20
+    pageSize = 20,
+    selection = false
   } = options
 
   // 使用分页和搜索功能
@@ -48,14 +49,48 @@ export function useTable(options = {}) {
 
       const response = await apiService.getList(requestParams)
       
-      // 处理响应数据
-      if (response.data) {
-        tableData.value = response.data.list || response.data.data || response.data
-        updateTotal(response.data.total || response.data.count || 0)
+      // 处理响应数据，确保tableData始终是数组
+      let data = []
+      let total = 0
+      
+      if (response && typeof response === 'object') {
+        // 尝试从不同的字段获取数据
+        if (Array.isArray(response.data)) {
+          data = response.data
+          total = response.total || response.count || data.length
+        } else if (Array.isArray(response.list)) {
+          data = response.list
+          total = response.total || response.count || data.length
+        } else if (Array.isArray(response)) {
+          data = response
+          total = data.length
+        } else if (response.data && typeof response.data === 'object') {
+          // 如果data是对象，可能包含list字段
+          if (Array.isArray(response.data.list)) {
+            data = response.data.list
+            total = response.data.total || response.data.count || data.length
+          } else if (Array.isArray(response.data.data)) {
+            data = response.data.data
+            total = response.data.total || response.data.count || data.length
+          } else {
+            console.warn('响应数据格式异常:', response)
+            data = []
+            total = 0
+          }
+        } else {
+          console.warn('响应数据格式异常:', response)
+          data = []
+          total = 0
+        }
       } else {
-        tableData.value = response.list || response.data || response
-        updateTotal(response.total || response.count || tableData.value.length)
+        console.warn('响应数据格式异常:', response)
+        data = []
+        total = 0
       }
+      
+      // 确保data是数组
+      tableData.value = Array.isArray(data) ? data : []
+      updateTotal(total)
 
       return response
     } catch (error) {
@@ -146,6 +181,7 @@ export function useTable(options = {}) {
     data: tableData.value,
     loading: loading.value,
     columns,
+    selection,
     showPagination: true,
     total: pagination.total,
     currentPage: pagination.currentPage,

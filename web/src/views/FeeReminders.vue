@@ -3,7 +3,7 @@
     title="缴费提醒管理"
     :header-icon="Bell"
     entity-name="缴费提醒"
-    :api-service="feeRemindersApi"
+    :api-service="feeReminderApi"
     :columns="columns"
     :search-filters="searchFilters"
     :default-form-data="defaultFormData"
@@ -85,10 +85,10 @@
 
 <script setup>
 import { ref, onMounted } from 'vue'
-import { Bell, Clock, Check, View, Plus, Refresh, Download, Send, Edit, Delete } from '@element-plus/icons-vue'
+import { Bell, Clock, Check, View, Plus, Refresh, Download, Promotion, Edit, Delete } from '@element-plus/icons-vue'
 import { ListPageTemplate, StatCard } from '@/components'
-import { feeRemindersApi } from '@/services/api'
-import { formatDate, formatDateTime, showSuccess, showError } from '@/utils/common'
+import { feeReminderApi } from '@/services/api'
+import { formatDate, showSuccess, showError } from '@/utils/common'
 
 // 统计数据
 const stats = ref({
@@ -127,7 +127,7 @@ const columns = [
     prop: 'reminder_date',
     label: '提醒时间',
     width: 150,
-    formatter: (value) => formatDateTime(value)
+    formatter: (value) => formatDate(value, 'YYYY-MM-DD HH:mm:ss')
   },
   {
     prop: 'content',
@@ -157,7 +157,7 @@ const columns = [
     prop: 'created_at',
     label: '创建时间',
     width: 150,
-    formatter: (value) => formatDateTime(value)
+    formatter: (value) => formatDate(value, 'YYYY-MM-DD HH:mm:ss')
   },
   {
     label: '操作',
@@ -169,7 +169,7 @@ const columns = [
         label: '发送',
         type: 'primary',
         size: 'small',
-        icon: Send,
+        icon: Promotion,
         hidden: (row) => row.status !== 'pending'
       },
       {
@@ -289,14 +289,14 @@ const actions = [
     key: 'batch-send',
     label: '批量发送',
     type: 'success',
-    icon: Send
+    icon: Promotion
   }
 ]
 
 // 加载统计数据
 const loadStats = async () => {
   try {
-    const response = await feeRemindersApi.getStats()
+    const response = await feeReminderApi.getStats()
     stats.value = response.data || response
   } catch (error) {
     console.error('加载统计数据失败:', error)
@@ -333,7 +333,7 @@ const handleActionClick = (row, action) => {
 // 获取待发送提醒
 const getPendingReminders = async () => {
   try {
-    const response = await feeRemindersApi.getPendingReminders()
+    const response = await feeReminderApi.getPendingReminders()
     const pendingList = response.data || response
     showSuccess(`找到 ${pendingList.length} 条待发送提醒`)
   } catch (error) {
@@ -345,7 +345,7 @@ const getPendingReminders = async () => {
 // 发送单个提醒
 const sendReminder = async (row) => {
   try {
-    await feeRemindersApi.sendReminder(row.id)
+    await feeReminderApi.sendReminder(row.id)
     showSuccess('提醒发送成功')
     loadStats()
   } catch (error) {
@@ -357,7 +357,7 @@ const sendReminder = async (row) => {
 // 批量发送提醒
 const batchSendReminders = async () => {
   try {
-    const response = await feeRemindersApi.batchSendReminders()
+    const response = await feeReminderApi.batchSendReminders()
     const sentCount = response.data?.count || response.count || 0
     showSuccess(`批量发送完成，共发送 ${sentCount} 条提醒`)
     loadStats()
@@ -486,18 +486,6 @@ onMounted(() => {
 }
 
 /* macOS风格样式 */
-.macos-page {
-  padding: 20px;
-  background: #f5f7fa;
-  min-height: 100vh;
-}
-
-.macos-stats-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 20px;
-  margin-bottom: 24px;
-}
 
 .macos-stat-card {
   background: rgba(255, 255, 255, 0.95);

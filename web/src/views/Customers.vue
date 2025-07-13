@@ -101,18 +101,9 @@
         >
           <el-table-column type="selection" width="55" />
           <el-table-column prop="id" label="ID" width="80" />
-          <el-table-column prop="name" label="客户名称" min-width="150" />
-          <el-table-column prop="contact_person" label="联系人" width="120" />
-          <el-table-column prop="phone" label="联系电话" width="130" />
-          <el-table-column prop="email" label="邮箱" width="180" />
-          <el-table-column prop="address" label="地址" min-width="200" />
-          <el-table-column prop="status" label="状态" width="100">
-            <template #default="scope">
-              <el-tag :type="getStatusTagType(scope.row.status)" class="macos-tag">
-                {{ getStatusText(scope.row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
+          <el-table-column prop="customer_name" label="客户名称" min-width="150" />
+          <el-table-column prop="customer_type" label="客户类型" width="120" />
+          <el-table-column prop="contact_info" label="联系信息" width="200" />
           <el-table-column prop="created_at" label="创建时间" width="180">
             <template #default="scope">
               {{ formatDate(scope.row.created_at) }}

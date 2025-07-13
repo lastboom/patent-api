@@ -149,7 +149,7 @@
     <!-- 应用程序窗口 - 铺满整个浏览器 -->
     <div class="app-window" v-if="currentView">
       <div class="window-content">
-        <router-view v-slot="{ Component }">
+        <router-view v-slot="{ Component }" :key="componentKey">
           <transition name="fade" mode="out-in">
             <component :is="Component" />
           </transition>
@@ -158,119 +158,151 @@
     </div>
 
     <!-- macOS风格的Dock - 悬浮状态 -->
-    <div class="dock" v-if="currentView" 
-         :class="{ 'dock-hidden': !isDockVisible, 'dragging': isDragging, 'hovering': isHoveringDock }" 
-         :style="{ 
-           position: 'fixed',
-           left: dockPosition.x + 'px', 
-           top: dockPosition.y + 'px',
-           transform: 'none'
-         }"
-         @mousedown="handleDockMouseDown"
-         @mouseenter="isHoveringDock = true"
-         @mouseleave="isHoveringDock = false">
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/dashboard')" :class="{ active: route.path === '/dashboard' }">
-        <el-icon><Odometer /></el-icon>
-        <div class="dock-tooltip">仪表盘</div>
+    <div v-if="currentView" class="dock-container">
+      <!-- 圆形气泡模式 -->
+      <div v-if="isDockCollapsed" 
+           class="dock-bubble"
+           :class="{ 'bubble-left': dockEdgePosition === 'left', 'bubble-right': dockEdgePosition === 'right' }"
+           :style="{ 
+             position: 'fixed',
+             left: dockPosition.x + 'px',
+             top: dockPosition.y + 'px',
+             display: (isDockVisible && !isTemporaryHidden) ? 'flex' : 'none'
+           }"
+           @click="handleBubbleClick"
+           @dblclick="handleBubbleDoubleClick"
+           @mouseenter="isDockVisible = true; stopAutoHideTimer()"
+           @mouseleave="isDockVisible = true"
+           @contextmenu="handleBubbleRightClick">
+        <el-icon><Menu /></el-icon>
+        
+        <!-- 右键菜单提示 -->
+        <div v-if="showBubbleTooltip" class="bubble-tooltip">
+          双击隐藏 | 右键菜单
+        </div>
       </div>
-      <div class="dock-separator"></div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/notices')" :class="{ active: route.path === '/notices' }">
-        <el-icon><List /></el-icon>
-        <div class="dock-tooltip">通知书管理</div>
-      </div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/upload')" :class="{ active: route.path === '/upload' }">
-        <el-icon><Upload /></el-icon>
-        <div class="dock-tooltip">文件上传</div>
-      </div>
-      <div class="dock-separator"></div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/customers')" :class="{ active: route.path === '/customers' }">
-        <el-icon><User /></el-icon>
-        <div class="dock-tooltip">客户管理</div>
-      </div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/agents')" :class="{ active: route.path === '/agents' }">
-        <el-icon><UserFilled /></el-icon>
-        <div class="dock-tooltip">代理人管理</div>
-      </div>
-      <div class="dock-separator"></div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-records')" :class="{ active: route.path === '/fee-records' }">
-        <el-icon><Money /></el-icon>
-        <div class="dock-tooltip">费用记录</div>
-      </div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-schedules')" :class="{ active: route.path === '/fee-schedules' }">
-        <el-icon><Calendar /></el-icon>
-        <div class="dock-tooltip">缴费计划</div>
-      </div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-reminders')" :class="{ active: route.path === '/fee-reminders' }">
-        <el-icon><Bell /></el-icon>
-        <div class="dock-tooltip">缴费提醒</div>
-      </div>
-      <div class="dock-separator"></div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/stats')" :class="{ active: route.path === '/stats' }">
-        <el-icon><PieChart /></el-icon>
-        <div class="dock-tooltip">统计信息</div>
-      </div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/expired')" :class="{ active: route.path === '/expired' }">
-        <el-icon><Warning /></el-icon>
-        <div class="dock-tooltip">即将到期</div>
-      </div>
-      <div class="dock-separator"></div>
-      <div class="dock-item" @click.stop="handleDockItemClick($event, '/security')" :class="{ active: route.path === '/security' }">
-        <el-icon><Lock /></el-icon>
-        <div class="dock-tooltip">安全设置</div>
+      
+      <!-- 完整dock模式 -->
+      <div v-else
+           class="dock" 
+           :class="{ 'dock-hidden': !isDockVisible, 'dragging': isDragging, 'hovering': isHoveringDock }" 
+           :style="{ 
+             position: 'fixed',
+             left: dockPosition.x + 'px', 
+             top: dockPosition.y + 'px',
+             transform: 'none',
+             display: (isDockVisible && !isTemporaryHidden) ? 'flex' : 'none'
+           }"
+           @mousedown="handleDockMouseDown"
+           @mouseenter="isHoveringDock = true; isDockVisible = true; stopAutoHideTimer()"
+           @mouseleave="isHoveringDock = false; startAutoHideTimer()"
+           @dblclick="handleDockDoubleClick"
+           @contextmenu="handleDockRightClick">
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/dashboard')" :class="{ active: route.path === '/dashboard' }">
+          <el-icon><Odometer /></el-icon>
+          <div class="dock-tooltip">仪表盘</div>
+        </div>
+        <div class="dock-separator"></div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/notices')" :class="{ active: route.path === '/notices' }">
+          <el-icon><List /></el-icon>
+          <div class="dock-tooltip">通知书管理</div>
+        </div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/upload')" :class="{ active: route.path === '/upload' }">
+          <el-icon><Upload /></el-icon>
+          <div class="dock-tooltip">文件上传</div>
+        </div>
+        <div class="dock-separator"></div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/customers')" :class="{ active: route.path === '/customers' }">
+          <el-icon><User /></el-icon>
+          <div class="dock-tooltip">客户管理</div>
+        </div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/agents')" :class="{ active: route.path === '/agents' }">
+          <el-icon><UserFilled /></el-icon>
+          <div class="dock-tooltip">代理人管理</div>
+        </div>
+        <div class="dock-separator"></div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-records')" :class="{ active: route.path === '/fee-records' }">
+          <el-icon><Money /></el-icon>
+          <div class="dock-tooltip">费用记录</div>
+        </div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-schedules')" :class="{ active: route.path === '/fee-schedules' }">
+          <el-icon><Calendar /></el-icon>
+          <div class="dock-tooltip">缴费计划</div>
+        </div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/fee-reminders')" :class="{ active: route.path === '/fee-reminders' }">
+          <el-icon><Bell /></el-icon>
+          <div class="dock-tooltip">缴费提醒</div>
+        </div>
+        <div class="dock-separator"></div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/stats')" :class="{ active: route.path === '/stats' }">
+          <el-icon><TrendCharts /></el-icon>
+          <div class="dock-tooltip">统计信息</div>
+        </div>
+        <div class="dock-item" @click.stop="handleDockItemClick($event, '/expired')" :class="{ active: route.path === '/expired' }">
+          <el-icon><Warning /></el-icon>
+          <div class="dock-tooltip">即将到期</div>
+        </div>
       </div>
     </div>
 
-    <!-- Dock感应区域 -->
-    <div class="dock-trigger-zone" v-if="currentView" @mouseenter="showDock" @mouseleave="hideDock"></div>
+    <!-- Dock感应区域 - 只监测Dock大小的区域 -->
+    <div class="dock-trigger-zone" v-if="currentView && !isDockCollapsed" @mouseenter="showDock" @mouseleave="hideDock"></div>
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onUnmounted } from 'vue'
+console.log('=== Layout.vue 组件开始加载 ===')
+
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { healthApi, authApi } from '@/services/api'
 import { 
-  Document, 
-  Upload, 
-  Odometer, 
-  User, 
-  UserFilled, 
-  Grid, 
-  Money, 
-  List, 
-  Setting, 
-  Calendar, 
-  Bell, 
-  PieChart, 
-  Warning, 
-  Close, 
-  Refresh, 
-  Connection,
-  Lock,
-  SwitchButton
+  Document, UserFilled, User, Lock, SwitchButton, Refresh, Connection,
+  Odometer, Bell, Upload, Warning, Setting,
+  FullScreen, Minus, Close, ArrowLeft, ArrowRight, ArrowUp, ArrowDown,
+  Search, Plus, Edit, Delete, View, Download, Monitor, Folder,
+  List, Money, Grid, Calendar, TrendCharts, Menu
 } from '@element-plus/icons-vue'
 
 const route = useRoute()
 const router = useRouter()
 
+console.log('=== Layout.vue 初始路由:', route.path, route.fullPath)
+
 // 响应式数据
+const isMenuVisible = ref(true)
+const isDockVisible = ref(true)
 const currentTime = ref('')
 const currentUser = ref(null)
-const openFolders = ref({
-  data: false,
-  fee: false
-})
-const isMenuVisible = ref(false)
-const isDockVisible = ref(false)
 const isDragging = ref(false)
 const isHoveringDock = ref(false)
 const dockPosition = ref({ x: 0, y: 0 })
+const componentKey = ref(0) // 用于强制组件重新渲染
+const isDockCollapsed = ref(false) // dock是否收缩为圆形气泡
+const dockEdgePosition = ref('bottom') // dock靠近的边缘位置: 'left', 'right', 'bottom'
+const hasPageFocus = ref(true) // 页面是否有焦点
+const showBubbleTooltip = ref(false) // 是否显示气泡提示
+const isTemporaryHidden = ref(false) // 是否临时隐藏dock
+const autoHideTimer = ref(null) // 自动隐藏定时器
 
 // 计算属性
 const currentView = computed(() => {
   return route.path !== '/' && route.path !== ''
 })
+
+// 监听路由变化
+watch(() => route.path, (newPath, oldPath) => {
+  console.log('=== Layout.vue 路由变化 ===')
+  console.log('从:', oldPath, '到:', newPath)
+  console.log('currentView计算结果:', newPath !== '/' && newPath !== '')
+  
+  // 如果是从列表页跳转到详情页，强制重新渲染
+  if (oldPath && newPath && oldPath !== newPath) {
+    console.log('强制重新渲染组件')
+    componentKey.value += 1
+  }
+}, { immediate: true })
 
 const currentPageTitle = computed(() => {
   const titles = {
@@ -301,31 +333,100 @@ const hideMenu = () => {
   }, 100)
 }
 
-// 初始化Dock位置为居中
-onMounted(() => {
-  updateTime()
-  setInterval(updateTime, 60000)
-  
-  // 从localStorage恢复Dock位置，或设置默认位置
-  const savedPosition = localStorage.getItem('dockPosition')
-  if (savedPosition) {
-    try {
-      dockPosition.value = JSON.parse(savedPosition)
-    } catch (e) {
-      console.warn('无法解析保存的Dock位置:', e)
-      setDefaultDockPosition()
-    }
-  } else {
-    setDefaultDockPosition()
+// 初始化Dock位置
+const initializeDockPosition = () => {
+  const windowWidth = window.innerWidth
+  const windowHeight = window.innerHeight
+  dockPosition.value = {
+    x: (windowWidth - 400) / 2,
+    y: windowHeight - 100
   }
-  
-  // 窗口大小改变时重新计算默认位置（仅在没有保存位置时）
-  window.addEventListener('resize', () => {
-    if (!localStorage.getItem('dockPosition')) {
-      setDefaultDockPosition()
+}
+
+// 加载用户信息
+const loadUserInfo = async () => {
+  try {
+    // 这里应该调用实际的API获取用户信息
+    currentUser.value = {
+      real_name: '系统用户',
+      username: 'admin'
     }
-  })
+  } catch (error) {
+    console.error('加载用户信息失败:', error)
+  }
+}
+
+// 初始化Dock位置
+onMounted(() => {
+  // 初始化时间显示
+  updateTime()
+  setInterval(updateTime, 1000)
+  
+  // 加载用户信息
+  loadUserInfo()
+  
+  // 初始化dock位置
+  initializeDockPosition()
+  
+  // 添加页面焦点事件监听器
+  window.addEventListener('focus', handlePageFocus)
+  window.addEventListener('blur', handlePageBlur)
+  
+  // 添加窗口大小变化监听器
+  window.addEventListener('resize', checkDockEdgePosition)
+  
+  // 添加全局鼠标移动监听器，检测底部区域
+  document.addEventListener('mousemove', handleGlobalMouseMove)
 })
+
+onUnmounted(() => {
+  // 清理事件监听器
+  window.removeEventListener('focus', handlePageFocus)
+  window.removeEventListener('blur', handlePageBlur)
+  window.removeEventListener('resize', checkDockEdgePosition)
+  document.removeEventListener('mousemove', handleGlobalMouseMove)
+  
+  // 清理自动隐藏定时器
+  stopAutoHideTimer()
+})
+
+// 全局鼠标移动处理函数
+let mouseMoveCooldown = false
+const handleGlobalMouseMove = (e) => {
+  // 只在临时隐藏状态下监听底部区域
+  if (!isTemporaryHidden.value) return
+  
+  // 节流处理，避免过于频繁的事件处理
+  if (mouseMoveCooldown) return
+  mouseMoveCooldown = true
+  setTimeout(() => {
+    mouseMoveCooldown = false
+  }, 100)
+  
+  const windowHeight = window.innerHeight
+  const bottomThreshold = 50 // 底部50px区域
+  
+  // 检查鼠标是否在底部区域
+  if (e.clientY >= windowHeight - bottomThreshold) {
+    console.log('鼠标移动到底部区域，重新显示dock')
+    
+    // 使用与气泡点击相同的方式恢复dock
+    isDockCollapsed.value = false
+    dockEdgePosition.value = 'bottom'
+    isTemporaryHidden.value = false
+    
+    // 将dock移动到屏幕中央底部
+    const windowWidth = window.innerWidth
+    dockPosition.value = {
+      x: (windowWidth - 400) / 2,
+      y: windowHeight - 100
+    }
+    
+    // 直接显示dock，不使用重新显示动画
+    isDockVisible.value = true
+    isHoveringDock.value = true
+  }
+}
 
 // 设置默认Dock位置
 const setDefaultDockPosition = () => {
@@ -338,15 +439,42 @@ const setDefaultDockPosition = () => {
 
 // Dock显示/隐藏控制
 const showDock = () => {
-  isDockVisible.value = true
-  isHoveringDock.value = true
+  if (isTemporaryHidden.value) {
+    // 使用与气泡点击相同的方式恢复dock
+    isDockCollapsed.value = false
+    dockEdgePosition.value = 'bottom'
+    isTemporaryHidden.value = false
+    
+    // 将dock移动到屏幕中央底部
+    const windowWidth = window.innerWidth
+    const windowHeight = window.innerHeight
+    dockPosition.value = {
+      x: (windowWidth - 400) / 2,
+      y: windowHeight - 100
+    }
+    
+    // 直接显示dock，不使用重新显示动画
+    isDockVisible.value = true
+    isHoveringDock.value = true
+  } else {
+    isDockVisible.value = true
+    isHoveringDock.value = true
+  }
 }
 
 const hideDock = () => {
+  // 如果是临时隐藏状态，不要自动隐藏
+  if (isTemporaryHidden.value) return
+  
+  // 如果dock已经收缩为气泡，不要隐藏气泡
+  if (isDockCollapsed.value) return
+  
   // 延迟隐藏，避免鼠标快速移动时闪烁
   setTimeout(() => {
-    isDockVisible.value = false
-    isHoveringDock.value = false
+    if (!isTemporaryHidden.value && !isDockCollapsed.value) {
+      isDockVisible.value = false
+      isHoveringDock.value = false
+    }
   }, 100)
 }
 
@@ -362,6 +490,9 @@ const handleDockMouseDown = (event) => {
   if (event.target.closest('.dock-item')) {
     return
   }
+  
+  // 停止自动隐藏定时器
+  stopAutoHideTimer()
   
   dragStartTime = Date.now()
   dragDistance = 0
@@ -408,20 +539,30 @@ const handleDockMouseDown = (event) => {
   }
   
   const handleMouseUp = () => {
-    // 如果发生了拖拽，保存最终位置
-    if (hasMoved) {
-      localStorage.setItem('dockPosition', JSON.stringify(dockPosition.value))
-    }
+    // 清理事件监听器
+    document.removeEventListener('mousemove', handleMouseMove)
+    document.removeEventListener('mouseup', handleMouseUp)
     
-    // 延迟重置拖拽状态，避免影响点击事件
-    setTimeout(() => {
+    // 如果发生了拖拽，处理拖拽结束逻辑
+    if (isDragging.value) {
+      // 立即检查是否靠近边缘
+      checkDockEdgePosition()
+      
+      // 启动自动隐藏定时器
+      startAutoHideTimer()
+      
+      // 延迟重置拖拽状态，避免影响点击事件
+      setTimeout(() => {
+        isDragging.value = false
+        hasMoved = false
+        dragDistance = 0
+      }, 100)
+    } else {
+      // 没有拖拽，立即重置状态
       isDragging.value = false
       hasMoved = false
       dragDistance = 0
-    }, 100)
-    
-    document.removeEventListener('mousemove', handleMouseMove)
-    document.removeEventListener('mouseup', handleMouseUp)
+    }
   }
   
   document.addEventListener('mousemove', handleMouseMove)
@@ -430,15 +571,22 @@ const handleDockMouseDown = (event) => {
 
 // 处理Dock图标点击
 const handleDockItemClick = (event, path) => {
+  // 阻止事件冒泡
+  event.stopPropagation()
+  
   // 如果刚刚进行了拖拽操作，不执行点击
-  if (hasMoved || dragDistance > 8) {
+  if (hasMoved || dragDistance > 8 || isDragging.value) {
     event.preventDefault()
-    event.stopPropagation()
     return false
   }
   
-  // 直接导航，不使用延迟
-  navigateTo(path)
+  // 添加短暂延迟，确保不是拖拽操作
+  setTimeout(() => {
+    if (!hasMoved && !isDragging.value) {
+      navigateTo(path)
+    }
+  }, 50)
+  
   return true
 }
 
@@ -562,6 +710,175 @@ const handleRouteChange = () => {
 router.afterEach(() => {
   handleRouteChange()
 })
+
+// 检查dock是否靠近边缘
+const checkDockEdgePosition = () => {
+  const windowWidth = window.innerWidth
+  const windowHeight = window.innerHeight
+  const edgeThreshold = 80 // 增加边缘检测阈值，让检测更容易触发
+  
+  // 动态获取dock的实际宽度
+  const dockElement = document.querySelector('.dock')
+  const actualWidth = dockElement ? dockElement.offsetWidth : 500 // 如果找不到元素，使用更大的估算值
+  
+  const dockRect = {
+    x: dockPosition.value.x,
+    y: dockPosition.value.y,
+    width: actualWidth,
+    height: 60  // dock的估计高度
+  }
+  
+  console.log('=== 边缘检测调试 ===')
+  console.log('窗口宽度:', windowWidth)
+  console.log('dock位置:', dockRect.x, dockRect.y)
+  console.log('dock实际宽度:', actualWidth)
+  console.log('dock右边缘:', dockRect.x + dockRect.width)
+  console.log('右边缘阈值:', windowWidth - edgeThreshold)
+  console.log('距离右边缘:', windowWidth - (dockRect.x + dockRect.width))
+  
+  // 检查是否靠近左边缘
+  if (dockRect.x < edgeThreshold) {
+    console.log('触发左边缘检测')
+    dockEdgePosition.value = 'left'
+    isDockCollapsed.value = true
+    // 确保气泡显示在左边缘
+    dockPosition.value.x = 10
+    dockPosition.value.y = Math.max(10, Math.min(windowHeight - 70, dockPosition.value.y))
+    localStorage.setItem('dockPosition', JSON.stringify(dockPosition.value))
+    
+    // 确保气泡保持显示状态
+    isDockVisible.value = true
+    
+    // 调试气泡显示状态
+    console.log('气泡显示状态检查:')
+    console.log('isDockCollapsed:', isDockCollapsed.value)
+    console.log('isDockVisible:', isDockVisible.value)
+    console.log('isTemporaryHidden:', isTemporaryHidden.value)
+    console.log('应该显示气泡:', isDockCollapsed.value && isDockVisible.value && !isTemporaryHidden.value)
+    
+    return
+  }
+  
+  // 检查是否靠近右边缘 - 使用距离右边缘的距离来判断
+  const distanceToRightEdge = windowWidth - (dockRect.x + dockRect.width)
+  if (distanceToRightEdge < edgeThreshold) {
+    console.log('触发右边缘检测，距离右边缘:', distanceToRightEdge)
+    dockEdgePosition.value = 'right'
+    isDockCollapsed.value = true
+    // 确保气泡显示在右边缘
+    dockPosition.value.x = windowWidth - 70
+    dockPosition.value.y = Math.max(10, Math.min(windowHeight - 70, dockPosition.value.y))
+    localStorage.setItem('dockPosition', JSON.stringify(dockPosition.value))
+    
+    // 确保气泡保持显示状态
+    isDockVisible.value = true
+    
+    // 调试气泡显示状态
+    console.log('气泡显示状态检查:')
+    console.log('isDockCollapsed:', isDockCollapsed.value)
+    console.log('isDockVisible:', isDockVisible.value)
+    console.log('isTemporaryHidden:', isTemporaryHidden.value)
+    console.log('应该显示气泡:', isDockCollapsed.value && isDockVisible.value && !isTemporaryHidden.value)
+    
+    return
+  }
+  
+  // 不靠近边缘，显示完整dock
+  console.log('不靠近边缘，显示完整dock')
+  dockEdgePosition.value = 'bottom'
+  isDockCollapsed.value = false
+}
+
+// 处理页面焦点变化
+const handlePageFocus = () => {
+  hasPageFocus.value = true
+  if (isDockCollapsed.value) {
+    isDockVisible.value = true
+  }
+}
+
+const handlePageBlur = () => {
+  hasPageFocus.value = false
+  // 延迟隐藏，给用户时间重新获得焦点
+  setTimeout(() => {
+    if (!hasPageFocus.value && !isHoveringDock.value) {
+      isDockVisible.value = false
+    }
+  }, 2000)
+}
+
+// 点击气泡展开dock
+const handleBubbleClick = () => {
+  isDockCollapsed.value = false
+  dockEdgePosition.value = 'bottom'
+  isTemporaryHidden.value = false
+  // 将dock移动到屏幕中央底部
+  const windowWidth = window.innerWidth
+  const windowHeight = window.innerHeight
+  dockPosition.value = {
+    x: (windowWidth - 400) / 2,
+    y: windowHeight - 100
+  }
+}
+
+// 双击气泡隐藏dock
+const handleBubbleDoubleClick = () => {
+  isTemporaryHidden.value = true
+  isDockVisible.value = false
+  ElMessage.info('Dock已隐藏，将鼠标移动到屏幕底部可重新显示')
+}
+
+// 右键气泡显示菜单
+const handleBubbleRightClick = (event) => {
+  event.preventDefault()
+  showBubbleTooltip.value = !showBubbleTooltip.value
+  
+  // 3秒后自动隐藏提示
+  setTimeout(() => {
+    showBubbleTooltip.value = false
+  }, 3000)
+}
+
+// 双击dock隐藏
+const handleDockDoubleClick = () => {
+  isTemporaryHidden.value = true
+  isDockVisible.value = false
+  ElMessage.info('Dock已隐藏，将鼠标移动到屏幕底部可重新显示')
+}
+
+// 右键dock显示菜单
+const handleDockRightClick = (event) => {
+  event.preventDefault()
+  ElMessage.info('双击可隐藏Dock，拖动到边缘可收缩为圆形')
+}
+
+// 启动自动隐藏定时器
+const startAutoHideTimer = () => {
+  // 清除之前的定时器
+  if (autoHideTimer.value) {
+    clearTimeout(autoHideTimer.value)
+  }
+  
+  // 设置新的定时器，3秒后检查是否需要自动隐藏
+  autoHideTimer.value = setTimeout(() => {
+    console.log('🔥 自动隐藏定时器触发，检查dock位置')
+    console.log('当前dock状态:', {
+      position: dockPosition.value,
+      collapsed: isDockCollapsed.value,
+      visible: isDockVisible.value,
+      temporaryHidden: isTemporaryHidden.value
+    })
+    checkDockEdgePosition()
+  }, 3000)
+}
+
+// 停止自动隐藏定时器
+const stopAutoHideTimer = () => {
+  if (autoHideTimer.value) {
+    clearTimeout(autoHideTimer.value)
+    autoHideTimer.value = null
+  }
+}
 </script>
 
 <style scoped>
@@ -802,10 +1119,10 @@ router.afterEach(() => {
   align-items: center;
   gap: 8px;
   z-index: 1001;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: all 0.4s cubic-bezier(0.25, 0.8, 0.25, 1);
   border: 1px solid rgba(255, 255, 255, 0.3);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.15);
-  opacity: 0.4;
+  opacity: 0.85;
   cursor: move;
   user-select: none;
 }
@@ -851,13 +1168,15 @@ router.afterEach(() => {
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  transition: all 0.25s cubic-bezier(0.25, 0.8, 0.25, 1);
   background: rgba(255, 255, 255, 0.1);
   border: 1px solid rgba(255, 255, 255, 0.2);
   position: relative;
   overflow: hidden;
   user-select: none;
   pointer-events: auto;
+  transform: translateY(0) scale(1);
+  will-change: transform;
 }
 
 .dock-item::before {
@@ -873,10 +1192,11 @@ router.afterEach(() => {
 }
 
 .dock-item:hover {
-  transform: translateY(-8px) scale(1.1);
+  transform: translateY(-2px) scale(1.02);
   background: rgba(255, 255, 255, 0.25);
   border: 1px solid rgba(255, 255, 255, 0.3);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
+  transition: all 0.2s ease;
 }
 
 .dock-item:hover::before {
@@ -884,15 +1204,16 @@ router.afterEach(() => {
 }
 
 .dock-item:active {
-  transform: translateY(-6px) scale(1.05);
+  transform: translateY(-2px) scale(1.02);
   background: rgba(255, 255, 255, 0.3);
+  transition: all 0.1s ease;
 }
 
 .dock-item.active {
   background: rgba(255, 255, 255, 0.35);
-  transform: translateY(-4px);
+  transform: translateY(-2px);
   border: 1px solid rgba(255, 255, 255, 0.4);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.15);
 }
 
 .dock-item .el-icon {
@@ -954,39 +1275,6 @@ router.afterEach(() => {
   height: 36px;
 }
 
-/* Dock工具提示样式 */
-.dock-item[title] {
-  position: relative;
-}
-
-.dock-item[title]:hover::after {
-  content: attr(title);
-  position: absolute;
-  bottom: 60px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: rgba(0, 0, 0, 0.8);
-  color: white;
-  padding: 6px 12px;
-  border-radius: 6px;
-  font-size: 12px;
-  white-space: nowrap;
-  opacity: 0;
-  animation: tooltip-fade-in 0.3s ease forwards;
-  z-index: 1002;
-}
-
-@keyframes tooltip-fade-in {
-  from {
-    opacity: 0;
-    transform: translateX(-50%) translateY(5px);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(-50%) translateY(0);
-  }
-}
-
 /* 页面切换动画 */
 .fade-enter-active,
 .fade-leave-active {
@@ -1044,5 +1332,120 @@ router.afterEach(() => {
 
 .window-content::-webkit-scrollbar-thumb:hover {
   background: linear-gradient(180deg, #95a5a6, #7f8c8d);
+}
+
+/* 圆形气泡样式 */
+.dock-bubble {
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  backdrop-filter: blur(20px);
+  border: 2px solid rgba(255, 255, 255, 0.8);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  z-index: 10000;
+  position: relative;
+}
+
+.dock-bubble:hover {
+  transform: scale(1.2);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.4);
+  background: linear-gradient(135deg, #5a67d8 0%, #6b46c1 100%);
+}
+
+.dock-bubble .el-icon {
+  font-size: 28px;
+  color: white;
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
+}
+
+.dock-bubble::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  right: 2px;
+  bottom: 2px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3) 0%, rgba(255, 255, 255, 0.1) 100%);
+  pointer-events: none;
+}
+
+.bubble-left {
+  animation: slideInFromLeft 0.3s ease-out;
+}
+
+.bubble-right {
+  animation: slideInFromRight 0.3s ease-out;
+}
+
+@keyframes slideInFromLeft {
+  from {
+    transform: translateX(-100px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes slideInFromRight {
+  from {
+    transform: translateX(100px);
+    opacity: 0;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+/* dock容器样式 */
+.dock-container {
+  position: relative;
+  z-index: 9999;
+}
+
+/* 气泡提示样式 */
+.bubble-tooltip {
+  position: absolute;
+  top: -45px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(0, 0, 0, 0.8);
+  color: white;
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  white-space: nowrap;
+  z-index: 10001;
+  animation: tooltip-fade-in 0.3s ease forwards;
+}
+
+.bubble-tooltip::after {
+  content: '';
+  position: absolute;
+  top: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  border: 6px solid transparent;
+  border-top-color: rgba(0, 0, 0, 0.8);
+}
+
+@keyframes tooltip-fade-in {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(5px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 </style> 

@@ -134,6 +134,10 @@ const props = defineProps({
   pageSize: {
     type: Number,
     default: 20
+  },
+  selection: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -180,7 +184,8 @@ const {
   columns: props.columns,
   searchFilters: props.searchFilters,
   defaultSearchForm: props.defaultSearchForm,
-  pageSize: props.pageSize
+  pageSize: props.pageSize,
+  selection: props.selection
 })
 
 // 使用CRUD功能

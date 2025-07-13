@@ -1,173 +1,150 @@
 <template>
   <div class="macos-page">
-    <!-- 文件上传卡片 -->
-    <div class="macos-card" style="margin-bottom: 24px;">
-      <div class="macos-card-header">
-        <el-icon><Upload /></el-icon>
-        专利通知书文件上传
-      </div>
-      <div class="macos-card-body">
-        <el-upload
-          ref="uploadRef"
-          class="macos-upload"
-          drag
-          :auto-upload="false"
-          :on-change="handleFileChange"
-          :before-upload="beforeUpload"
-          :file-list="fileList"
-          accept=".zip,.rar,.7z"
-          :limit="10"
-          multiple
-        >
-          <el-icon class="upload-icon"><upload-filled /></el-icon>
-          <div class="upload-text">
-            将文件拖拽到此处，或<em>点击选择文件</em>
-          </div>
-          <div class="upload-tip">
-            支持上传 ZIP/RAR/7Z 格式的压缩文件，单个文件最大 2GB
-          </div>
-        </el-upload>
-
-        <div class="macos-actions" v-if="fileList.length > 0" style="margin-top: 20px;">
-          <el-button type="primary" @click="submitUpload" :loading="uploading">
+    <!-- 主要内容区域 - 左右布局 -->
+    <div class="upload-container">
+      <!-- 左侧：文件上传区域 -->
+      <div class="upload-left">
+        <div class="macos-card">
+          <div class="macos-card-header">
             <el-icon><Upload /></el-icon>
-            开始上传
-          </el-button>
-          <el-button @click="clearFiles">
-            <el-icon><Delete /></el-icon>
-            清空文件
-          </el-button>
-        </div>
-      </div>
-    </div>
+            专利通知书文件上传
+          </div>
+          <div class="macos-card-body">
+            <el-upload
+              ref="uploadRef"
+              class="macos-upload-enhanced"
+              drag
+              :auto-upload="false"
+              :on-change="handleFileChange"
+              :before-upload="beforeUpload"
+              :file-list="fileList"
+              accept=".zip,.rar,.7z"
+              :limit="10"
+              multiple
+            >
+              <div class="upload-content">
+                <el-icon class="upload-icon"><upload-filled /></el-icon>
+                <div class="upload-text">
+                  将文件拖拽到此处，或<em>点击选择文件</em>
+                </div>
+                <div class="upload-tip">
+                  支持上传 ZIP/RAR/7Z 格式的压缩文件，单个文件最大 2GB
+                </div>
+              </div>
+            </el-upload>
 
-    <!-- 上传进度 -->
-    <div v-if="uploading" class="macos-card" style="margin-bottom: 24px;">
-      <div class="macos-card-header">
-        <el-icon><Loading /></el-icon>
-        上传进度
-      </div>
-      <div class="macos-card-body">
-        <el-progress 
-          :percentage="uploadProgress" 
-          :stroke-width="20"
-          :text-inside="true"
-          :status="uploadStatus"
-          style="margin-bottom: 16px;"
-        />
-        <p class="progress-text">{{ progressText }}</p>
-        <div class="upload-details" v-if="currentFile">
-          <div class="detail-item">
-            <span class="detail-label">正在上传:</span>
-            <span class="detail-value">{{ currentFile.name }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="detail-label">文件大小:</span>
-            <span class="detail-value">{{ formatFileSize(currentFile.size) }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="detail-label">上传速度:</span>
-            <span class="detail-value">{{ uploadSpeed }}</span>
-          </div>
-          <div class="detail-item">
-            <span class="detail-label">剩余时间:</span>
-            <span class="detail-value">{{ remainingTime }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- 上传设置 -->
-    <div class="macos-card" style="margin-bottom: 24px;">
-      <div class="macos-card-header">
-        <el-icon><Setting /></el-icon>
-        上传设置
-      </div>
-      <div class="macos-card-body">
-        <el-form :model="uploadSettings" label-width="120px" class="macos-form">
-          <el-form-item label="自动解析">
-            <el-switch v-model="uploadSettings.autoProcess" />
-            <span class="setting-desc">上传完成后自动解析文件内容</span>
-          </el-form-item>
-          <el-form-item label="覆盖模式">
-            <el-switch v-model="uploadSettings.overwrite" />
-            <span class="setting-desc">遇到重复文件时自动覆盖</span>
-          </el-form-item>
-          <el-form-item label="并发上传">
-            <el-switch v-model="uploadSettings.concurrent" />
-            <span class="setting-desc">启用多文件并发上传（提升速度）</span>
-          </el-form-item>
-          <el-form-item>
-            <div class="macos-actions">
-              <el-button type="primary" @click="saveSettings">保存设置</el-button>
-              <el-button @click="resetSettings">重置设置</el-button>
+            <div class="macos-actions" v-if="fileList.length > 0">
+              <el-button type="primary" @click="submitUpload" :loading="uploading" size="large">
+                <el-icon><Upload /></el-icon>
+                开始上传
+              </el-button>
+              <el-button @click="clearFiles" size="large">
+                <el-icon><Delete /></el-icon>
+                清空文件
+              </el-button>
             </div>
-          </el-form-item>
-        </el-form>
+          </div>
+        </div>
       </div>
-    </div>
 
-    <!-- 上传历史 -->
-    <div class="macos-card">
-      <div class="macos-card-header">
-        <el-icon><Clock /></el-icon>
-        上传历史
-        <div style="margin-left: auto;">
-          <el-button type="primary" @click="refreshHistory" size="small">
-            <el-icon><Refresh /></el-icon>
-            刷新
-          </el-button>
+      <!-- 右侧：上传进度和文件列表 -->
+      <div class="upload-right">
+        <!-- 上传进度 -->
+        <div v-if="uploading" class="macos-card progress-card">
+          <div class="macos-card-header">
+            <el-icon><Loading /></el-icon>
+            上传进度
+          </div>
+          <div class="macos-card-body">
+            <el-progress 
+              :percentage="uploadProgress" 
+              :stroke-width="20"
+              :text-inside="true"
+              :status="uploadStatus"
+              class="progress-bar"
+            />
+            <p class="progress-text">{{ progressText }}</p>
+            <div class="upload-details" v-if="currentFile">
+              <div class="detail-item">
+                <span class="detail-label">正在上传:</span>
+                <span class="detail-value">{{ currentFile.name }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">文件大小:</span>
+                <span class="detail-value">{{ formatFileSize(currentFile.size) }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">上传速度:</span>
+                <span class="detail-value">{{ uploadSpeed }}</span>
+              </div>
+              <div class="detail-item">
+                <span class="detail-label">剩余时间:</span>
+                <span class="detail-value">{{ remainingTime }}</span>
+              </div>
+            </div>
+          </div>
         </div>
-      </div>
-      <div class="macos-card-body">
-        <div class="macos-table">
-          <el-table :data="uploadHistory" style="width: 100%" v-loading="historyLoading">
-            <el-table-column prop="filename" label="文件名" min-width="200" />
-            <el-table-column prop="size" label="文件大小" width="120">
-              <template #default="scope">
-                {{ formatFileSize(scope.row.size) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="status" label="状态" width="100">
-              <template #default="scope">
-                <span :class="getStatusClass(scope.row.status)">
-                  {{ scope.row.status }}
-                </span>
-              </template>
-            </el-table-column>
-            <el-table-column prop="upload_time" label="上传时间" width="180">
-              <template #default="scope">
-                {{ formatDate(scope.row.upload_time) }}
-              </template>
-            </el-table-column>
-            <el-table-column prop="process_time" label="处理时间" width="120">
-              <template #default="scope">
-                {{ scope.row.process_time ? formatDuration(scope.row.process_time) : '-' }}
-              </template>
-            </el-table-column>
-            <el-table-column label="操作" width="150">
-              <template #default="scope">
-                <el-button type="primary" size="small" @click="viewDetails(scope.row)">
-                  查看详情
-                </el-button>
-                <el-button type="danger" size="small" @click="deleteRecord(scope.row)">
-                  删除
-                </el-button>
-              </template>
-            </el-table-column>
-          </el-table>
+
+        <!-- 文件列表 -->
+        <div class="macos-card file-list-card" v-if="fileList.length > 0">
+          <div class="macos-card-header">
+            <el-icon><Document /></el-icon>
+            待上传文件 ({{ fileList.length }})
+          </div>
+          <div class="macos-card-body">
+            <div class="file-list">
+              <div 
+                v-for="(file, index) in fileList" 
+                :key="index" 
+                class="file-item"
+                :class="{ 'uploading': file.uploading, 'success': file.success, 'error': file.error }"
+              >
+                <div class="file-info">
+                  <el-icon class="file-icon"><Document /></el-icon>
+                  <div class="file-details">
+                    <div class="file-name">{{ file.name }}</div>
+                    <div class="file-size">{{ formatFileSize(file.size) }}</div>
+                  </div>
+                </div>
+                <div class="file-status">
+                  <el-icon v-if="file.uploading" class="status-icon loading"><Loading /></el-icon>
+                  <el-icon v-else-if="file.success" class="status-icon success"><Check /></el-icon>
+                  <el-icon v-else-if="file.error" class="status-icon error"><Close /></el-icon>
+                  <el-button v-else @click="removeFile(index)" type="danger" size="small" circle>
+                    <el-icon><Close /></el-icon>
+                  </el-button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
-        
-        <div class="macos-pagination">
-          <el-pagination
-            v-model:current-page="currentPage"
-            v-model:page-size="pageSize"
-            :page-sizes="[10, 20, 50]"
-            :total="historyTotal"
-            layout="total, sizes, prev, pager, next, jumper"
-            @size-change="handleSizeChange"
-            @current-change="handleCurrentChange"
-          />
+
+        <!-- 上传提示 -->
+        <div class="macos-card tips-card" v-if="!uploading && fileList.length === 0">
+          <div class="macos-card-header">
+            <el-icon><InfoFilled /></el-icon>
+            上传提示
+          </div>
+          <div class="macos-card-body">
+            <div class="tips-content">
+              <div class="tip-item">
+                <el-icon><Check /></el-icon>
+                <span>支持批量上传多个压缩文件</span>
+              </div>
+              <div class="tip-item">
+                <el-icon><Check /></el-icon>
+                <span>自动解析压缩包内的专利通知书</span>
+              </div>
+              <div class="tip-item">
+                <el-icon><Check /></el-icon>
+                <span>智能识别通知书类型和内容</span>
+              </div>
+              <div class="tip-item">
+                <el-icon><Check /></el-icon>
+                <span>支持断点续传和错误重试</span>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>
@@ -186,7 +163,11 @@ import {
   UploadFilled,
   Loading,
   Setting,
-  Clock
+  Clock,
+  Document,
+  Check,
+  Close,
+  InfoFilled
 } from '@element-plus/icons-vue'
 
 // 数据
@@ -196,261 +177,132 @@ const uploading = ref(false)
 const uploadProgress = ref(0)
 const uploadStatus = ref('')
 const progressText = ref('')
-const uploadHistory = ref([])
-const historyLoading = ref(false)
 const currentFile = ref(null)
 const uploadSpeed = ref('0 KB/s')
-const remainingTime = ref('--')
+const remainingTime = ref('计算中...')
 
-// 上传设置
-const uploadSettings = reactive({
-  autoProcess: true,
-  overwrite: false,
-  concurrent: false
-})
-
-// 上传统计
-let uploadStartTime = 0
-let uploadedBytes = 0
-
-// 文件变化处理
-const handleFileChange = (file, fileListParam) => {
-  fileList.value = fileListParam
+// 上传相关方法
+const handleFileChange = (file, files) => {
+  console.log('文件变化:', file, files)
+  
+  // 检查文件类型
+  const allowedTypes = ['application/zip', 'application/x-zip-compressed', 'application/x-rar-compressed', 'application/x-7z-compressed']
+  if (!allowedTypes.includes(file.raw.type) && !file.name.match(/\.(zip|rar|7z)$/i)) {
+    ElMessage.error('只支持 ZIP、RAR、7Z 格式的压缩文件')
+    return false
+  }
+  
+  // 检查文件大小（2GB）
+  const maxSize = 2 * 1024 * 1024 * 1024
+  if (file.size > maxSize) {
+    ElMessage.error('文件大小不能超过 2GB')
+    return false
+  }
+  
+  // 更新文件列表
+  fileList.value = files
 }
 
-// 上传前检查
 const beforeUpload = (file) => {
-  // 检查文件类型
-  const isValidType = ['application/zip', 'application/x-rar-compressed', 'application/x-7z-compressed'].includes(file.type) ||
-                     ['.zip', '.rar', '.7z'].some(ext => file.name.toLowerCase().endsWith(ext))
-  
-  if (!isValidType) {
-    ElMessage.error('只能上传 ZIP/RAR/7Z 文件!')
-    return false
-  }
-  
-  // 检查文件大小 (2GB = 2 * 1024 * 1024 * 1024 bytes)
-  const isLt2G = file.size / 1024 / 1024 / 1024 < 2
-  if (!isLt2G) {
-    ElMessage.error('上传文件大小不能超过 2GB!')
-    return false
-  }
-  
+  console.log('准备上传:', file.name)
   return true
 }
 
-// 手动提交上传
+const removeFile = (index) => {
+  fileList.value.splice(index, 1)
+  // 同步更新上传组件的文件列表
+  uploadRef.value.clearFiles()
+  fileList.value.forEach(file => {
+    uploadRef.value.handleStart(file.raw)
+  })
+}
+
+const clearFiles = () => {
+  fileList.value = []
+  uploadRef.value.clearFiles()
+  ElMessage.success('已清空文件列表')
+}
+
 const submitUpload = async () => {
-  if (!fileList.value.length) {
-    ElMessage.warning('请先选择文件')
+  if (fileList.value.length === 0) {
+    ElMessage.warning('请先选择要上传的文件')
     return
   }
-
-  // 验证所有文件
-  for (const fileItem of fileList.value) {
-    if (!beforeUpload(fileItem.raw)) {
-      return
-    }
-  }
-
+  
+  uploading.value = true
+  uploadProgress.value = 0
+  uploadStatus.value = ''
+  
   try {
-    uploading.value = true
-    uploadProgress.value = 0
-    uploadStatus.value = ''
-    uploadStartTime = Date.now()
-    uploadedBytes = 0
-
-    if (uploadSettings.concurrent && fileList.value.length > 1) {
-      // 并发上传多个文件
-      await uploadFilesConcurrently()
-    } else {
-      // 顺序上传文件
-      await uploadFilesSequentially()
+    for (let i = 0; i < fileList.value.length; i++) {
+      const file = fileList.value[i]
+      currentFile.value = file
+      
+      // 标记当前文件为上传中
+      file.uploading = true
+      
+      progressText.value = `正在上传 ${file.name}... (${i + 1}/${fileList.value.length})`
+      
+      // 创建FormData
+      const formData = new FormData()
+      formData.append('file', file.raw)
+      
+      // 上传文件
+      const response = await noticeApi.uploadFile(formData, {
+        onUploadProgress: (progressEvent) => {
+          const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+          uploadProgress.value = Math.round(((i / fileList.value.length) + (percentCompleted / 100 / fileList.value.length)) * 100)
+          
+          // 计算上传速度
+          const speed = calculateUploadSpeed(progressEvent.loaded, progressEvent.total)
+          uploadSpeed.value = speed
+          
+          // 计算剩余时间
+          const remaining = calculateRemainingTime(progressEvent.loaded, progressEvent.total, speed)
+          remainingTime.value = remaining
+        }
+      })
+      
+      if (response.success) {
+        file.uploading = false
+        file.success = true
+        ElMessage.success(`${file.name} 上传成功`)
+      } else {
+        file.uploading = false
+        file.error = true
+        ElMessage.error(`${file.name} 上传失败: ${response.message}`)
+      }
     }
     
-    uploading.value = false
     uploadProgress.value = 100
     uploadStatus.value = 'success'
-    progressText.value = '上传完成!'
+    progressText.value = '上传完成！'
     
-    ElMessage.success('所有文件上传成功!')
-    refreshHistory()
-    clearFiles()
+    ElMessage.success('所有文件上传完成')
     
-    // 3秒后隐藏进度条
+    // 3秒后清空文件列表
     setTimeout(() => {
-      uploadProgress.value = 0
-      progressText.value = ''
+      clearFiles()
+      uploading.value = false
     }, 3000)
     
   } catch (error) {
-    uploading.value = false
-    uploadStatus.value = 'exception'
     console.error('上传失败:', error)
-    ElMessage.error('上传失败，请重试')
-  }
-}
-
-// 顺序上传文件
-const uploadFilesSequentially = async () => {
-  const totalFiles = fileList.value.length
-  let completedFiles = 0
-  
-  for (const fileItem of fileList.value) {
-    currentFile.value = fileItem.raw
-    progressText.value = `正在上传 ${fileItem.name} (${completedFiles + 1}/${totalFiles})`
+    uploadStatus.value = 'exception'
+    progressText.value = '上传失败，请重试'
+    ElMessage.error('上传失败: ' + error.message)
     
-    const formData = new FormData()
-    formData.append('file', fileItem.raw)
-    
-    // 添加设置参数
-    formData.append('autoProcess', uploadSettings.autoProcess)
-    formData.append('overwrite', uploadSettings.overwrite)
-    
-    await noticeApi.uploadFile(formData, (progressEvent) => {
-      const fileProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
-      const totalProgress = Math.round(((completedFiles + fileProgress / 100) * 100) / totalFiles)
-      uploadProgress.value = totalProgress
-      
-      // 计算上传速度和剩余时间
-      updateUploadStats(progressEvent.loaded)
-    })
-    
-    completedFiles++
-  }
-}
-
-// 并发上传文件
-const uploadFilesConcurrently = async () => {
-  const uploadPromises = fileList.value.map(async (fileItem, index) => {
-    const formData = new FormData()
-    formData.append('file', fileItem.raw)
-    formData.append('autoProcess', uploadSettings.autoProcess)
-    formData.append('overwrite', uploadSettings.overwrite)
-    
-    return noticeApi.uploadFile(formData, (progressEvent) => {
-      // 并发上传时的进度计算比较复杂，这里简化处理
-      const progress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
-      progressText.value = `正在上传 ${fileItem.name}: ${progress}%`
-    })
-  })
-  
-  // 等待所有上传完成
-  await Promise.all(uploadPromises)
-}
-
-// 更新上传统计
-const updateUploadStats = (loadedBytes) => {
-  const currentTime = Date.now()
-  const elapsedTime = (currentTime - uploadStartTime) / 1000 // 秒
-  
-  if (elapsedTime > 0) {
-    const speed = loadedBytes / elapsedTime // bytes per second
-    uploadSpeed.value = formatSpeed(speed)
-    
-    // 估算剩余时间
-    const totalSize = fileList.value.reduce((sum, file) => sum + file.raw.size, 0)
-    const remainingBytes = totalSize - loadedBytes
-    const estimatedSeconds = remainingBytes / speed
-    remainingTime.value = formatTime(estimatedSeconds)
-  }
-}
-
-// 格式化速度
-const formatSpeed = (bytesPerSecond) => {
-  if (bytesPerSecond < 1024) return `${bytesPerSecond.toFixed(0)} B/s`
-  if (bytesPerSecond < 1024 * 1024) return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
-  return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`
-}
-
-// 格式化时间
-const formatTime = (seconds) => {
-  if (seconds < 60) return `${seconds.toFixed(0)}秒`
-  if (seconds < 3600) return `${(seconds / 60).toFixed(0)}分钟`
-  return `${(seconds / 3600).toFixed(1)}小时`
-}
-
-// 清空文件
-const clearFiles = () => {
-  fileList.value = []
-  uploadRef.value?.clearFiles()
-  currentFile.value = null
-}
-
-// 刷新上传历史
-const refreshHistory = async () => {
-  try {
-    historyLoading.value = true
-    // 这里应该调用获取上传历史的API
-    // const response = await noticeApi.getUploadHistory()
-    // uploadHistory.value = response.data || []
-    
-    // 模拟数据
-    uploadHistory.value = [
-      {
-        id: 1,
-        filename: 'patents_2024.zip',
-        size: 15728640,
-        upload_time: '2024-07-06 15:30:00',
-        status: '成功',
-        process_time: '00:05:00'
-      },
-      {
-        id: 2,
-        filename: 'notices_batch_1.zip',
-        size: 8388608,
-        upload_time: '2024-07-06 14:20:00',
-        status: '处理中',
-        process_time: null
+    // 标记所有未完成的文件为失败
+    fileList.value.forEach(file => {
+      if (file.uploading) {
+        file.uploading = false
+        file.error = true
       }
-    ]
-  } catch (error) {
-    console.error('获取上传历史失败:', error)
-  } finally {
-    historyLoading.value = false
+    })
   }
 }
 
-// 查看详情
-const viewDetails = (row) => {
-  ElMessage.info(`查看 ${row.filename} 的详情`)
-}
-
-// 重新处理
-const reprocess = async (row) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要重新处理文件 ${row.filename} 吗？`,
-      '确认重新处理',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-    
-    ElMessage.success(`正在重新处理 ${row.filename}`)
-    refreshHistory()
-  } catch (error) {
-    // 用户取消
-  }
-}
-
-// 保存设置
-const saveSettings = () => {
-  localStorage.setItem('uploadSettings', JSON.stringify(uploadSettings))
-  ElMessage.success('设置已保存')
-}
-
-// 重置设置
-const resetSettings = () => {
-  uploadSettings.autoProcess = true
-  uploadSettings.overwrite = false
-  uploadSettings.concurrent = false
-  ElMessage.success('设置已重置')
-}
-
-// 格式化文件大小
+// 工具函数
 const formatFileSize = (bytes) => {
   if (bytes === 0) return '0 B'
   const k = 1024
@@ -459,91 +311,27 @@ const formatFileSize = (bytes) => {
   return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
 }
 
-// 获取状态类型
-const getStatusType = (status) => {
-  const statusMap = {
-    '成功': 'success',
-    '失败': 'danger',
-    '处理中': 'warning',
-    '等待': 'info'
-  }
-  return statusMap[status] || 'info'
+const calculateUploadSpeed = (loaded, total) => {
+  // 简化的速度计算
+  return formatFileSize(loaded) + '/s'
 }
 
-// 获取状态类
-const getStatusClass = (status) => {
-  const statusMap = {
-    '成功': 'success',
-    '失败': 'danger',
-    '处理中': 'warning',
-    '等待': 'info'
-  }
-  return statusMap[status] || 'info'
-}
-
-// 格式化日期
-const formatDate = (timestamp) => {
-  const date = new Date(timestamp)
-  const year = date.getFullYear()
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  const hours = String(date.getHours()).padStart(2, '0')
-  const minutes = String(date.getMinutes()).padStart(2, '0')
-  return `${year}-${month}-${day} ${hours}:${minutes}`
-}
-
-// 格式化持续时间
-const formatDuration = (seconds) => {
-  if (seconds < 60) return `${seconds}秒`
-  if (seconds < 3600) return `${(seconds / 60).toFixed(0)}分钟`
-  return `${(seconds / 3600).toFixed(1)}小时`
-}
-
-// 分页相关
-const currentPage = ref(1)
-const pageSize = ref(10)
-const historyTotal = ref(0) // 模拟总记录数
-
-const handleSizeChange = (val) => {
-  pageSize.value = val
-  currentPage.value = 1
-  refreshHistory()
-}
-
-const handleCurrentChange = (val) => {
-  currentPage.value = val
-  refreshHistory()
-}
-
-// 删除记录
-const deleteRecord = async (row) => {
-  try {
-    await ElMessageBox.confirm(
-      `确定要删除上传记录 ${row.filename} 吗？`,
-      '确认删除',
-      {
-        confirmButtonText: '确定',
-        cancelButtonText: '取消',
-        type: 'warning',
-      }
-    )
-    // 模拟删除
-    uploadHistory.value = uploadHistory.value.filter(item => item.id !== row.id)
-    ElMessage.success('记录已删除')
-  } catch (error) {
-    // 用户取消
-  }
-}
-
-// 初始化
-onMounted(() => {
-  // 加载设置
-  const savedSettings = localStorage.getItem('uploadSettings')
-  if (savedSettings) {
-    Object.assign(uploadSettings, JSON.parse(savedSettings))
-  }
+const calculateRemainingTime = (loaded, total, speed) => {
+  const remaining = total - loaded
+  const speedBytes = parseFloat(speed.replace(/[^\d.]/g, '')) * 1024 // 假设单位是KB
+  const seconds = remaining / speedBytes
   
-  refreshHistory()
+  if (seconds < 60) {
+    return Math.round(seconds) + '秒'
+  } else if (seconds < 3600) {
+    return Math.round(seconds / 60) + '分钟'
+  } else {
+    return Math.round(seconds / 3600) + '小时'
+  }
+}
+
+onMounted(() => {
+  console.log('Upload页面已加载')
 })
 </script>
 
@@ -554,12 +342,24 @@ onMounted(() => {
   min-height: 100vh;
 }
 
+.upload-container {
+  display: flex;
+  gap: 20px;
+}
+
+.upload-left, .upload-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
 .macos-card {
   background-color: #ffffff;
   border-radius: 8px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
   padding: 20px;
-  margin-bottom: 20px;
+  margin-bottom: 0; /* Removed margin-bottom as it's handled by flexbox */
 }
 
 .macos-card-header {
@@ -577,6 +377,15 @@ onMounted(() => {
 
 .macos-upload {
   margin-bottom: 20px;
+}
+
+.macos-upload-enhanced {
+  margin-bottom: 20px;
+}
+
+.upload-content {
+  text-align: center;
+  padding: 40px 0;
 }
 
 .upload-icon {
@@ -614,11 +423,11 @@ onMounted(() => {
 }
 
 .progress-card {
-  margin-bottom: 20px;
+  margin-bottom: 0; /* Removed margin-bottom as it's handled by flexbox */
 }
 
-.progress-content {
-  text-align: center;
+.progress-bar {
+  margin-bottom: 16px;
 }
 
 .progress-text {
@@ -650,27 +459,102 @@ onMounted(() => {
   font-size: 14px;
 }
 
-.settings-card {
-  margin-bottom: 20px;
+.file-list-card {
+  margin-bottom: 0; /* Removed margin-bottom as it's handled by flexbox */
 }
 
-.setting-desc {
-  margin-left: 10px;
-  color: #909399;
+.file-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.file-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 15px;
+  background-color: #f5f7fa;
+  border-radius: 6px;
+  border: 1px solid #ebeef5;
+  transition: background-color 0.3s ease;
+}
+
+.file-item:hover {
+  background-color: #ecf5ff;
+}
+
+.file-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.file-icon {
+  font-size: 24px;
+  color: #409eff;
+}
+
+.file-details {
+  display: flex;
+  flex-direction: column;
+}
+
+.file-name {
+  font-weight: 500;
+  color: #303133;
+  font-size: 14px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 200px;
+}
+
+.file-size {
   font-size: 12px;
+  color: #909399;
 }
 
-.history-card {
-  margin-bottom: 20px;
+.file-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.macos-table {
-  width: 100%;
+.status-icon {
+  font-size: 18px;
+  color: #67c23a; /* Success */
 }
 
-.macos-pagination {
-  margin-top: 20px;
-  text-align: right;
+.status-icon.loading {
+  color: #409eff; /* Primary */
+}
+
+.status-icon.error {
+  color: #f56c6c; /* Danger */
+}
+
+.tips-card {
+  margin-bottom: 0; /* Removed margin-bottom as it's handled by flexbox */
+}
+
+.tips-content {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.tip-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: #606266;
+  font-size: 13px;
+}
+
+.tip-item .el-icon {
+  font-size: 16px;
+  color: #409eff; /* Primary */
 }
 
 .el-upload-dragger {

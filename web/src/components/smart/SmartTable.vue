@@ -16,10 +16,19 @@
     @page-change="handlePageChange"
     @size-change="handleSizeChange"
   >
+    <!-- 选择列 -->
+    <el-table-column
+      v-if="selection"
+      type="selection"
+      width="55"
+      fixed="left"
+    />
+    
     <!-- 动态生成表格列 -->
     <template v-for="column in columns" :key="column.prop">
       <el-table-column
         v-if="!column.hidden"
+        :type="column.type === 'selection' ? 'selection' : undefined"
         :prop="column.prop"
         :label="column.label"
         :width="column.width"
@@ -42,7 +51,7 @@
           <!-- 状态标签 -->
           <el-tag
             v-else-if="column.type === 'tag'"
-            :type="getTagType(scope.row[column.prop], column.tagMap)"
+            :type="getTagType(scope.row[column.prop], column.tagMap, column.tagType)"
             :class="column.class"
           >
             {{ getTagText(scope.row[column.prop], column.tagMap) }}
@@ -73,6 +82,16 @@
           >
             {{ scope.row[column.prop] }}
           </el-link>
+          
+          <!-- 日期格式化 -->
+          <span v-else-if="column.type === 'date'">
+            {{ column.formatter ? column.formatter(scope.row[column.prop], scope.row) : scope.row[column.prop] }}
+          </span>
+          
+          <!-- 货币格式化 -->
+          <span v-else-if="column.type === 'currency'">
+            ¥{{ (scope.row[column.prop] || 0).toFixed(2) }}
+          </span>
           
           <!-- 操作按钮 -->
           <div v-else-if="column.type === 'actions'" class="table-actions">
@@ -122,6 +141,10 @@ const props = defineProps({
     type: Array,
     default: () => []
   },
+  selection: {
+    type: Boolean,
+    default: false
+  },
   loading: {
     type: Boolean,
     default: false
@@ -168,7 +191,13 @@ const emit = defineEmits([
   'action-click'
 ])
 
-const getTagType = (value, tagMap) => {
+const getTagType = (value, tagMap, tagType) => {
+  // 如果有tagType函数，优先使用
+  if (typeof tagType === 'function') {
+    return tagType(value)
+  }
+  
+  // 如果有tagMap配置，使用tagMap
   if (!tagMap) return 'default'
   const item = tagMap.find(item => item.value === value)
   return item ? item.type : 'default'

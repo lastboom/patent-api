@@ -3,7 +3,7 @@
     title="费用规则管理"
     :header-icon="Setting"
     entity-name="费用规则"
-    :api-service="feeRulesApi"
+    :api-service="feeRuleApi"
     :columns="columns"
     :search-filters="searchFilters"
     :default-form-data="defaultFormData"
@@ -100,7 +100,7 @@ import { ref, onMounted } from 'vue'
 import { Setting, Check, Document, Tools, Plus, Refresh, Download } from '@element-plus/icons-vue'
 import ListPageTemplate from '@/templates/ListPageTemplate.vue'
 import StatCard from '@/components/base/StatCard.vue'
-import { feeRulesApi } from '@/services/api'
+import { feeRuleApi } from '@/services/api'
 import { formatDate, formatNumber } from '@/utils/common'
 
 // 统计数据
@@ -290,7 +290,7 @@ const actions = [
 // 加载统计数据
 const loadStats = async () => {
   try {
-    const response = await feeRulesApi.getStats()
+    const response = await feeRuleApi.getStats()
     stats.value = response.data || response
   } catch (error) {
     console.error('加载统计数据失败:', error)

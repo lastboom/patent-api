@@ -23,8 +23,8 @@
         <span v-if="selectedRows.length > 0">，已选择 {{ selectedRows.length }} 条</span>
       </div>
       <el-pagination
-        v-model:current-page="currentPage"
-        v-model:page-size="pageSize"
+        :current-page="currentPage"
+        :page-size="pageSize"
         :total="total"
         :page-sizes="pageSizes"
         :small="small"
@@ -116,12 +116,12 @@ const handleRowDblClick = (row, column, event) => {
 
 const handleCurrentChange = (page) => {
   emit('update:currentPage', page)
-  emit('page-change', { page, pageSize: props.pageSize })
+  emit('page-change', page)
 }
 
 const handleSizeChange = (size) => {
   emit('update:pageSize', size)
-  emit('size-change', { page: props.currentPage, pageSize: size })
+  emit('size-change', size)
 }
 
 // 表格方法

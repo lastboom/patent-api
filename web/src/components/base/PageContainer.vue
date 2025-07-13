@@ -55,4 +55,75 @@ defineProps({
     default: true
   }
 })
-</script> 
+</script>
+
+<style scoped>
+.macos-page {
+  padding: 20px;
+  background: #f5f7fa;
+  min-height: 100vh;
+}
+
+.macos-stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 20px;
+  margin-bottom: 24px;
+}
+
+/* 响应式布局 */
+@media (max-width: 1200px) {
+  .macos-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 768px) {
+  .macos-stats-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.macos-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  overflow: hidden;
+}
+
+.macos-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
+  background: #f8f9fa;
+  color: #333;
+  font-weight: 600;
+  font-size: 18px;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.macos-card-header .el-icon {
+  margin-right: 8px;
+  font-size: 20px;
+}
+
+.macos-actions {
+  display: flex;
+  gap: 12px;
+  margin-left: auto;
+}
+
+.macos-search-section {
+  padding: 24px;
+  background: #f8f9fa;
+  border-bottom: 1px solid #e5e7eb;
+}
+
+.macos-card-body {
+  padding: 24px;
+}
+</style> 

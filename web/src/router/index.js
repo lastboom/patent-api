@@ -28,7 +28,7 @@ const routes = [
         meta: { title: '通知书管理', requiresAuth: true }
       },
       {
-        path: 'notice/:id',
+        path: 'notices/:id',
         name: 'NoticeDetail',
         component: () => import('@/views/NoticeDetail.vue'),
         meta: { title: '通知书详情', requiresAuth: true }

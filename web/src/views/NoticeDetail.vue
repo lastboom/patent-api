@@ -1,6 +1,28 @@
 <template>
   <div class="macos-page">
-    <div class="macos-card" v-if="notice" v-loading="loading">
+    <!-- 加载状态 -->
+    <div v-if="loading" class="loading-container">
+      <el-card class="loading-card">
+        <div class="loading-content">
+          <el-icon class="loading-icon"><Loading /></el-icon>
+          <p>正在加载通知书详情...</p>
+        </div>
+      </el-card>
+    </div>
+    
+    <!-- 错误状态 -->
+    <div v-else-if="!notice" class="error-container">
+      <el-card class="error-card">
+        <div class="error-content">
+          <el-icon class="error-icon"><Warning /></el-icon>
+          <p>未找到通知书信息</p>
+          <el-button @click="$router.go(-1)" type="primary">返回列表</el-button>
+        </div>
+      </el-card>
+    </div>
+    
+    <!-- 正常内容 -->
+    <div v-else class="macos-card">
       <div class="macos-card-header">
         <el-button @click="$router.go(-1)" :icon="ArrowLeft" circle class="back-button" />
         <el-icon><Document /></el-icon>
@@ -33,20 +55,6 @@
             </el-descriptions-item>
             <el-descriptions-item label="创建时间">{{ formatDate(notice.created_at) }}</el-descriptions-item>
             <el-descriptions-item label="更新时间">{{ formatDate(notice.updated_at) }}</el-descriptions-item>
-          </el-descriptions>
-        </div>
-
-        <!-- 文件路径信息 -->
-        <div class="info-section">
-          <h3 class="section-title">
-            <el-icon><FolderOpened /></el-icon>
-            文件路径信息
-          </h3>
-          <el-descriptions :column="1" border class="macos-descriptions">
-            <el-descriptions-item label="ZIP文件路径">{{ notice.zip_file_path || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="列表XML路径">{{ notice.list_xml_path || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="详情XML路径">{{ notice.detail_xml_path || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="签名文件路径">{{ notice.signature_file_path || '-' }}</el-descriptions-item>
           </el-descriptions>
         </div>
 
@@ -161,13 +169,19 @@
 </template>
 
 <script setup>
-import { ref, onMounted, computed, onUnmounted } from 'vue'
+console.log('=== NoticeDetail.vue 组件开始加载 ===')
+
+import { ref, onMounted, computed, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { noticeApi } from '@/services/api'
-import { ArrowLeft, View, Download, Document, InfoFilled, FolderOpened, Paperclip } from '@element-plus/icons-vue'
+import { ArrowLeft, View, Download, Document, InfoFilled, FolderOpened, Paperclip, Loading, Warning } from '@element-plus/icons-vue'
+
+console.log('=== NoticeDetail.vue imports完成 ===')
 
 const route = useRoute()
+console.log('=== NoticeDetail.vue route对象:', route)
+
 const loading = ref(false)
 const notice = ref(null)
 const attachments = ref([])
@@ -259,6 +273,12 @@ const otherAttachments = computed(() => {
 
 // 获取通知书详情
 const getNoticeDetail = async () => {
+  console.log('开始获取通知书详情, 路由参数:', route.params.id)
+  
+  // 清空之前的数据
+  notice.value = null
+  attachments.value = []
+  
   loading.value = true
   try {
     const response = await noticeApi.getNoticeDetail(route.params.id)
@@ -306,6 +326,14 @@ const getNoticeDetail = async () => {
   } catch (error) {
     console.error('获取通知书详情失败:', error)
     ElMessage.error('获取通知书详情失败')
+    
+    // 确保在出错时也有一些显示内容
+    notice.value = {
+      notice_number: '加载失败',
+      notice_type: '数据加载失败',
+      invention_title: '请刷新页面重试',
+      error: true
+    }
   } finally {
     loading.value = false
   }
@@ -477,7 +505,16 @@ const handlePreviewError = (event) => {
 }
 
 onMounted(() => {
-  getNoticeDetail()
+  console.log('=== NoticeDetail onMounted ===')
+  console.log('route.params:', route.params)
+  console.log('route.params.id:', route.params.id)
+  console.log('route.fullPath:', route.fullPath)
+  
+  if (route.params.id) {
+    getNoticeDetail()
+  } else {
+    console.error('路由参数 id 不存在!')
+  }
   
   // 初始化预览高度
   calculateDialogHeight()
@@ -485,6 +522,25 @@ onMounted(() => {
   // 监听窗口大小变化
   window.addEventListener('resize', calculateDialogHeight)
 })
+
+// 监听路由参数变化，当从一个详情页跳转到另一个详情页时重新加载数据
+watch(() => route.params.id, (newId, oldId) => {
+  if (newId && newId !== oldId) {
+    console.log('路由参数变化:', { newId, oldId })
+    getNoticeDetail()
+  }
+}, { immediate: false })
+
+// 也监听整个路由对象的变化，确保能捕获到所有路由变化
+watch(() => route.fullPath, (newPath, oldPath) => {
+  if (newPath !== oldPath && newPath.includes('/notices/')) {
+    console.log('路由路径变化:', { newPath, oldPath })
+    // 确保路由参数存在
+    if (route.params.id) {
+      getNoticeDetail()
+    }
+  }
+}, { immediate: false })
 
 // 在组件卸载时清理事件监听器
 onUnmounted(() => {
@@ -498,6 +554,46 @@ onUnmounted(() => {
   padding: 20px;
   background: #f5f7fa;
   min-height: 100vh;
+}
+
+.loading-container,
+.error-container {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 300px; /* 确保有足够的空间显示卡片 */
+}
+
+.loading-card,
+.error-card {
+  width: 400px; /* 固定卡片宽度 */
+  text-align: center;
+  padding: 40px 20px;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.loading-content,
+.error-content {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 15px;
+}
+
+.loading-icon,
+.error-icon {
+  font-size: 48px;
+  color: #667eea;
+}
+
+.loading-content p,
+.error-content p {
+  color: #2c3e50;
+  font-size: 16px;
 }
 
 .macos-card {

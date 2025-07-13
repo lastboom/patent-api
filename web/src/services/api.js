@@ -61,7 +61,74 @@ api.interceptors.response.use(
 export const noticeApi = {
   // 获取通知书列表
   getNotices(params = {}) {
-    return api.get('/notice/list-details', { params })
+    // 参数映射：前端参数名 -> 后端参数名
+    const mappedParams = {}
+    
+    // 关键词搜索 (通知书编号)
+    if (params.notice_number) {
+      mappedParams.keyword = params.notice_number
+    }
+    
+    // 申请编号
+    if (params.application_number) {
+      mappedParams.shenqingBH = params.application_number
+    }
+    
+    // 通知书类型
+    if (params.notice_type) {
+      mappedParams.tongzhismc = params.notice_type
+    }
+    
+    // 发文日期范围
+    if (params.issue_date && Array.isArray(params.issue_date) && params.issue_date.length === 2) {
+      mappedParams.startDate = params.issue_date[0]
+      mappedParams.endDate = params.issue_date[1]
+    }
+    
+    // 保留其他参数
+    Object.keys(params).forEach(key => {
+      if (!['notice_number', 'application_number', 'notice_type', 'issue_date'].includes(key)) {
+        mappedParams[key] = params[key]
+      }
+    })
+    
+    return api.get('/notice/list-details', { params: mappedParams })
+      .then(response => {
+        // 确保返回的数据格式正确
+        if (response && typeof response === 'object') {
+          // 如果返回的数据不是预期格式，进行格式化
+          if (!response.data && !response.list && Array.isArray(response)) {
+            return {
+              data: response,
+              total: response.length,
+              success: true
+            }
+          }
+          return response
+        }
+        // 如果响应格式异常，返回空数据
+        return {
+          data: [],
+          total: 0,
+          success: false,
+          message: '数据格式异常'
+        }
+      })
+      .catch(error => {
+        console.error('获取通知书列表失败:', error)
+        // 返回空数据而不是抛出错误
+        return {
+          data: [],
+          total: 0,
+          success: false,
+          message: error.message || '获取数据失败'
+        }
+      })
+  },
+  
+  // 获取通知书列表 (useTable 兼容)
+  getList(params = {}) {
+    return this.getNotices(params)
   },
   
   // 获取通知书详情
@@ -103,6 +170,26 @@ export const noticeApi = {
   // 预览通知书
   previewNotice(params) {
     return api.get('/notice/preview-new', { params })
+  },
+  
+  // 获取通知书预览数据
+  getNoticePreview(id) {
+    return api.get(`/notice/preview?id=${id}`)
+  },
+  
+  // 批量处理通知书
+  batchProcess(data) {
+    return api.post('/notice/batch-process', data)
+  },
+  
+  // 批量删除通知书
+  batchDelete(data) {
+    return api.post('/notice/batch-delete', data)
+  },
+  
+  // 批量更新状态
+  batchUpdateStatus(data) {
+    return api.post('/notice/batch-status', data)
   }
 }
 
@@ -223,6 +310,11 @@ export const feeRecordApi = {
     return api.get('/fee-record/list', { params })
   },
   
+  // 获取费用记录列表 (useTable 兼容)
+  getList(params = {}) {
+    return this.getFeeRecords(params)
+  },
+  
   // 获取费用记录详情
   getFeeRecord(id) {
     return api.get(`/fee-record/detail?id=${id}`)
@@ -251,6 +343,11 @@ export const feeRecordApi = {
   // 获取费用记录统计
   getFeeRecordStats() {
     return api.get('/fee-record/stats')
+  },
+  
+  // 获取费用记录统计 (别名)
+  getStats() {
+    return this.getFeeRecordStats()
   }
 }
 
@@ -299,6 +396,11 @@ export const feeRuleApi = {
   // 获取费用规则统计
   getFeeRuleStats() {
     return api.get('/fee-rule/stats')
+  },
+  
+  // 获取费用规则统计 (别名)
+  getStats() {
+    return this.getFeeRuleStats()
   }
 }
 
@@ -307,6 +409,11 @@ export const feeScheduleApi = {
   // 获取缴费计划列表
   getFeeSchedules(params = {}) {
     return api.get('/fee-schedule/list', { params })
+  },
+  
+  // 获取缴费计划列表 (useTable 兼容)
+  getList(params = {}) {
+    return this.getFeeSchedules(params)
   },
   
   // 获取缴费计划详情
@@ -352,6 +459,11 @@ export const feeScheduleApi = {
   // 获取缴费计划统计
   getFeeScheduleStats() {
     return api.get('/fee-schedule/stats')
+  },
+  
+  // 获取缴费计划统计 (别名)
+  getStats() {
+    return this.getFeeScheduleStats()
   }
 }
 
@@ -395,6 +507,11 @@ export const feeReminderApi = {
   // 获取缴费提醒统计
   getFeeReminderStats() {
     return api.get('/fee-reminder/stats')
+  },
+  
+  // 获取缴费提醒统计 (别名)
+  getStats() {
+    return this.getFeeReminderStats()
   }
 }
 

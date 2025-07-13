@@ -100,24 +100,10 @@
         >
           <el-table-column type="selection" width="55" />
           <el-table-column prop="id" label="ID" width="80" />
-          <el-table-column prop="name" label="姓名" width="120" />
-          <el-table-column prop="license_number" label="执业证号" width="150" />
-          <el-table-column prop="phone" label="联系电话" width="130" />
-          <el-table-column prop="email" label="邮箱" width="180" />
-          <el-table-column prop="level" label="级别" width="100">
-            <template #default="scope">
-              <el-tag :type="getLevelTagType(scope.row.level)" class="macos-tag">
-                {{ getLevelText(scope.row.level) }}
-              </el-tag>
-            </template>
-          </el-table-column>
-          <el-table-column prop="status" label="状态" width="100">
-            <template #default="scope">
-              <el-tag :type="getStatusTagType(scope.row.status)" class="macos-tag">
-                {{ getStatusText(scope.row.status) }}
-              </el-tag>
-            </template>
-          </el-table-column>
+          <el-table-column prop="agent_name" label="代理人姓名" width="150" />
+          <el-table-column prop="agent_code" label="代理人编码" width="120" />
+          <el-table-column prop="agency_name" label="代理机构" width="200" />
+          <el-table-column prop="customer_relationships" label="客户关系" width="150" />
           <el-table-column prop="created_at" label="创建时间" width="180">
             <template #default="scope">
               {{ formatDate(scope.row.created_at) }}

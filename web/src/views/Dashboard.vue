@@ -336,7 +336,7 @@ onMounted(async () => {
   await Promise.all([
     getStats(),
     getRecentNotices(),
-    checkSystemStatus()
+    // checkSystemStatus()
   ])
   loading.value = false
 })

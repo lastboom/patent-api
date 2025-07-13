@@ -8,6 +8,9 @@ import zhCn from 'element-plus/dist/locale/zh-cn.mjs'
 import App from './App.vue'
 import router from './router'
 
+// 引入公共样式
+import './styles/macos-common.css'
+
 const app = createApp(App)
 
 // 注册所有图标

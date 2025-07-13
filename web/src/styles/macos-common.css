@@ -1,0 +1,760 @@
+/* macOS风格公共样式 */
+
+/* 页面容器 */
+.macos-page {
+  padding: 20px;
+  background: #f5f7fa;
+  min-height: 100vh;
+}
+
+/* 统计卡片 */
+.macos-stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 24px;
+  text-align: center;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.macos-stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.macos-stat-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+  background: rgba(255, 255, 255, 0.98);
+}
+
+.macos-stat-card:hover::before {
+  opacity: 1;
+}
+
+.macos-stat-icon {
+  width: 64px;
+  height: 64px;
+  border-radius: 18px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  margin-bottom: 16px;
+  box-shadow: 0 4px 16px rgba(102, 126, 234, 0.3);
+  position: relative;
+  z-index: 1;
+}
+
+.macos-stat-number {
+  font-size: 32px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin-bottom: 8px;
+  line-height: 1.2;
+}
+
+.macos-stat-label {
+  font-size: 14px;
+  color: #7f8fa6;
+  font-weight: 500;
+  letter-spacing: 0.5px;
+}
+
+/* 主要卡片 */
+.macos-card {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  position: relative;
+  overflow: hidden;
+}
+
+.macos-card:hover {
+  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+}
+
+.macos-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 20px 24px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  font-size: 16px;
+  font-weight: 600;
+  color: #2c3e50;
+  background: rgba(255, 255, 255, 0.8);
+}
+
+.macos-card-body {
+  padding: 24px;
+}
+
+/* 表单样式 */
+.macos-form {
+  --el-form-label-font-size: 14px;
+}
+
+.macos-form .el-form-item {
+  margin-bottom: 20px;
+}
+
+.macos-form .el-form-item__label {
+  color: #606266;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.macos-form .el-input {
+  --el-input-border-radius: 8px;
+  --el-input-border-color: #e4e7ed;
+  --el-input-hover-border-color: #c0c4cc;
+  --el-input-focus-border-color: #409eff;
+}
+
+.macos-form .el-input__wrapper {
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.macos-form .el-input__wrapper:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.macos-form .el-input__wrapper.is-focus {
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
+}
+
+.macos-form .el-select {
+  --el-select-border-radius: 8px;
+}
+
+.macos-form .el-select .el-select__wrapper {
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.macos-form .el-select .el-select__wrapper:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.macos-form .el-select .el-select__wrapper.is-focused {
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
+}
+
+.macos-form .el-textarea .el-textarea__inner {
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  transition: all 0.3s ease;
+}
+
+.macos-form .el-textarea .el-textarea__inner:hover {
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.macos-form .el-textarea .el-textarea__inner:focus {
+  box-shadow: 0 4px 12px rgba(64, 158, 255, 0.2);
+}
+
+/* 按钮样式 */
+.macos-button {
+  border-radius: 8px;
+  font-weight: 500;
+  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.macos-button:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
+}
+
+.macos-button.is-primary {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  color: #ffffff;
+}
+
+.macos-button.is-primary:hover {
+  background: linear-gradient(135deg, #5a6fd8 0%, #6a4190 100%);
+}
+
+.macos-button.is-success {
+  background: linear-gradient(135deg, #67c23a 0%, #85ce61 100%);
+  border: none;
+  color: #ffffff;
+}
+
+.macos-button.is-success:hover {
+  background: linear-gradient(135deg, #5daf34 0%, #7bc857 100%);
+}
+
+.macos-button.is-warning {
+  background: linear-gradient(135deg, #e6a23c 0%, #f7ba2a 100%);
+  border: none;
+  color: #ffffff;
+}
+
+.macos-button.is-warning:hover {
+  background: linear-gradient(135deg, #d4922a 0%, #f0b020 100%);
+}
+
+.macos-button.is-danger {
+  background: linear-gradient(135deg, #f56c6c 0%, #ff7875 100%);
+  border: none;
+  color: #ffffff;
+}
+
+.macos-button.is-danger:hover {
+  background: linear-gradient(135deg, #f25454 0%, #ff6b6b 100%);
+}
+
+/* 表格样式 */
+.macos-table {
+  --el-table-border-radius: 12px;
+  --el-table-header-bg-color: rgba(255, 255, 255, 0.9);
+  --el-table-bg-color: rgba(255, 255, 255, 0.95);
+  --el-table-tr-bg-color: rgba(255, 255, 255, 0.5);
+  --el-table-border-color: rgba(0, 0, 0, 0.05);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+}
+
+.macos-table .el-table__header-wrapper {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+}
+
+.macos-table .el-table__header th {
+  background: transparent;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  color: #606266;
+  font-weight: 600;
+}
+
+.macos-table .el-table__body-wrapper {
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.macos-table .el-table__row {
+  background: rgba(255, 255, 255, 0.5);
+  transition: all 0.3s ease;
+}
+
+.macos-table .el-table__row:hover {
+  background: rgba(255, 255, 255, 0.8) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+/* 标签样式 */
+.macos-tag {
+  border-radius: 6px;
+  font-weight: 500;
+  backdrop-filter: blur(10px);
+}
+
+.macos-tag.el-tag--primary {
+  background: rgba(64, 158, 255, 0.1);
+  border-color: rgba(64, 158, 255, 0.3);
+  color: #409eff;
+}
+
+.macos-tag.el-tag--success {
+  background: rgba(103, 194, 58, 0.1);
+  border-color: rgba(103, 194, 58, 0.3);
+  color: #67c23a;
+}
+
+.macos-tag.el-tag--warning {
+  background: rgba(230, 162, 60, 0.1);
+  border-color: rgba(230, 162, 60, 0.3);
+  color: #e6a23c;
+}
+
+.macos-tag.el-tag--danger {
+  background: rgba(245, 108, 108, 0.1);
+  border-color: rgba(245, 108, 108, 0.3);
+  color: #f56c6c;
+}
+
+/* 分页样式 */
+.macos-pagination {
+  margin-top: 24px;
+  display: flex;
+  justify-content: center;
+}
+
+.macos-pagination .el-pagination {
+  --el-pagination-bg-color: rgba(255, 255, 255, 0.9);
+  --el-pagination-border-radius: 8px;
+}
+
+.macos-pagination .el-pagination .el-pager li {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 6px;
+  margin: 0 2px;
+  transition: all 0.3s ease;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+}
+
+.macos-pagination .el-pagination .el-pager li:hover {
+  background: rgba(255, 255, 255, 1);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.macos-pagination .el-pagination .el-pager li.is-active {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: #ffffff;
+}
+
+/* 对话框样式 */
+.macos-dialog .el-dialog {
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(20px);
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow: 0 16px 64px rgba(0, 0, 0, 0.15);
+}
+
+.macos-dialog .el-dialog__header {
+  background: rgba(255, 255, 255, 0.9);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 16px 16px 0 0;
+  padding: 20px 24px;
+}
+
+.macos-dialog .el-dialog__title {
+  color: #2c3e50;
+  font-weight: 600;
+  font-size: 18px;
+}
+
+.macos-dialog .el-dialog__body {
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.95);
+}
+
+.macos-dialog .el-dialog__footer {
+  padding: 20px 24px;
+  background: rgba(255, 255, 255, 0.9);
+  border-top: 1px solid rgba(0, 0, 0, 0.05);
+  border-radius: 0 0 16px 16px;
+}
+
+/* 智能组件样式 */
+.macos-search-actions {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.macos-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 16px;
+  padding: 16px 0;
+}
+
+.pagination-info {
+  color: #606266;
+  font-size: 14px;
+}
+
+/* 表格操作按钮 */
+.table-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.table-actions .el-button {
+  padding: 4px 8px;
+  font-size: 12px;
+  border-radius: 4px;
+}
+
+/* 描述列表样式 */
+.macos-descriptions {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.macos-descriptions .el-descriptions__header {
+  background: rgba(248, 249, 250, 0.8);
+  border-radius: 12px 12px 0 0;
+}
+
+/* 时间线样式 */
+.el-timeline {
+  padding-left: 0;
+}
+
+.el-timeline-item__wrapper {
+  padding-left: 28px;
+}
+
+.el-timeline-item__tail {
+  border-left: 2px solid #e4e7ed;
+}
+
+.el-timeline-item__node {
+  background: #409eff;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+}
+
+/* 上传组件样式 */
+.macos-upload .el-upload {
+  border: 2px dashed #d9d9d9;
+  border-radius: 12px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+  transition: all 0.3s ease;
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+}
+
+.macos-upload .el-upload:hover {
+  border-color: #409eff;
+  background: rgba(64, 158, 255, 0.05);
+}
+
+.macos-upload .el-upload-dragger {
+  background: transparent;
+  border: none;
+  border-radius: 12px;
+  padding: 40px;
+}
+
+.upload-icon {
+  font-size: 48px;
+  color: #c0c4cc;
+  margin-bottom: 16px;
+}
+
+.upload-text {
+  color: #606266;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.upload-tip {
+  color: #909399;
+  font-size: 12px;
+}
+
+/* 进度条样式 */
+.el-progress {
+  margin-bottom: 16px;
+}
+
+.el-progress__text {
+  font-weight: 600;
+}
+
+.progress-text {
+  color: #606266;
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.upload-details {
+  background: rgba(248, 249, 250, 0.8);
+  border-radius: 8px;
+  padding: 12px;
+}
+
+.detail-item {
+  display: flex;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.detail-item:last-child {
+  margin-bottom: 0;
+}
+
+.detail-label {
+  color: #909399;
+  font-size: 12px;
+}
+
+.detail-value {
+  color: #303133;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+/* 横幅样式 */
+.urgent-banner {
+  background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+  color: white;
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 24px;
+  box-shadow: 0 4px 12px rgba(255, 107, 107, 0.3);
+}
+
+.banner-content {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.banner-icon {
+  font-size: 24px;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.banner-text h3 {
+  margin: 0 0 4px 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.banner-text p {
+  margin: 0;
+  font-size: 14px;
+  opacity: 0.9;
+}
+
+.welcome-banner {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  color: white;
+  margin-bottom: 24px;
+}
+
+.welcome-banner .macos-card-header {
+  color: white;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.welcome-banner .macos-card-body p {
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* 加载状态 */
+.macos-loading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  color: #909399;
+}
+
+.macos-loading .el-icon {
+  font-size: 32px;
+  margin-bottom: 12px;
+}
+
+.macos-loading span {
+  font-size: 14px;
+}
+
+/* 空状态 */
+.macos-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 60px 20px;
+  color: #909399;
+}
+
+.macos-empty .el-icon {
+  font-size: 48px;
+  margin-bottom: 16px;
+  color: #c0c4cc;
+}
+
+.macos-empty-text {
+  font-size: 16px;
+  margin-bottom: 8px;
+}
+
+.macos-empty-description {
+  font-size: 14px;
+  color: #c0c4cc;
+}
+
+/* 详情页面样式 */
+.section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 16px;
+  font-size: 16px;
+  font-weight: 600;
+  color: #303133;
+}
+
+.info-section,
+.attachments-section,
+.history-section,
+.related-section {
+  margin-bottom: 24px;
+}
+
+.history-item {
+  padding: 12px;
+  background: rgba(248, 249, 250, 0.8);
+  border-radius: 8px;
+  margin-bottom: 8px;
+  backdrop-filter: blur(10px);
+}
+
+.history-title {
+  font-weight: 600;
+  margin-bottom: 4px;
+  color: #303133;
+}
+
+.history-content {
+  color: #606266;
+  margin-bottom: 4px;
+}
+
+.history-user {
+  font-size: 12px;
+  color: #909399;
+}
+
+/* 图片预览样式 */
+.image-preview-container {
+  text-align: center;
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 8px;
+  padding: 20px;
+}
+
+.preview-image-large {
+  max-width: 100%;
+  max-height: 70vh;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
+}
+
+.pdf-preview-container {
+  height: 70vh;
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.pdf-preview-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 8px;
+}
+
+/* 搜索筛选样式 */
+.macos-search-section {
+  background: rgba(255, 255, 255, 0.8);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+.search-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.search-row .el-form-item {
+  margin-bottom: 0;
+}
+
+/* 表格容器样式 */
+.macos-table-container {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(10px);
+  border-radius: 12px;
+  padding: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .macos-page {
+    padding: 12px;
+  }
+  
+  .macos-stat-card {
+    padding: 16px;
+  }
+  
+  .macos-stat-icon {
+    width: 48px;
+    height: 48px;
+    font-size: 20px;
+  }
+  
+  .macos-stat-number {
+    font-size: 24px;
+  }
+  
+  .macos-card-header {
+    padding: 16px 20px;
+  }
+  
+  .macos-card-body {
+    padding: 20px;
+  }
+  
+  .macos-form .el-form-item {
+    margin-bottom: 16px;
+  }
+  
+  .search-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  
+  .search-row .el-form-item {
+    margin-bottom: 12px;
+  }
+  
+  .macos-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+  
+  .table-actions {
+    flex-direction: column;
+    gap: 4px;
+  }
+} 

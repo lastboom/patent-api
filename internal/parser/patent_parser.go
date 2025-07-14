@@ -133,6 +133,110 @@ func NewPatentParser(db *gorm.DB) *PatentParser {
 func (p *PatentParser) ParseDirectory(dirPath string) error {
 	fmt.Println("=== 开始解析专利文件 ===")
 
+	// 检查是否是新版结构（包含数字命名的目录）
+	hasNewStructure, err := p.detectNewStructure(dirPath)
+	if err != nil {
+		log.Printf("检测目录结构失败: %v", err)
+		hasNewStructure = false
+	}
+
+	if hasNewStructure {
+		log.Printf("🔍 检测到新版通知书结构，使用新版解析模式")
+		return p.parseNewStructureDirectory(dirPath)
+	} else {
+		log.Printf("🔍 检测到传统通知书结构，使用传统解析模式")
+		return p.parseTraditionalDirectory(dirPath)
+	}
+}
+
+// detectNewStructure 检测是否是新版目录结构
+func (p *PatentParser) detectNewStructure(dirPath string) (bool, error) {
+	entries, err := ioutil.ReadDir(dirPath)
+	if err != nil {
+		return false, fmt.Errorf("读取目录失败: %v", err)
+	}
+
+	var hasNumericDir bool
+	var hasProcessedDir bool
+	var hasTraditionalXML bool
+
+	for _, entry := range entries {
+		if entry.IsDir() {
+			// 检查是否有纯数字命名的目录
+			if p.isNumericFileName(entry.Name()) {
+				hasNumericDir = true
+				// 检查数字目录下是否有processed子目录
+				processedPath := filepath.Join(dirPath, entry.Name(), "processed")
+				if _, err := os.Stat(processedPath); err == nil {
+					hasProcessedDir = true
+				}
+			}
+		} else {
+			// 检查是否有传统的XML文件
+			if strings.HasSuffix(strings.ToLower(entry.Name()), ".xml") {
+				hasTraditionalXML = true
+			}
+		}
+	}
+
+	// 如果有数字目录且有processed子目录，判断为新版结构
+	return hasNumericDir && hasProcessedDir && !hasTraditionalXML, nil
+}
+
+// parseNewStructureDirectory 解析新版结构目录
+func (p *PatentParser) parseNewStructureDirectory(dirPath string) error {
+	log.Printf("📋 开始解析新版结构目录: %s", dirPath)
+
+	// 遍历数字命名的目录
+	entries, err := ioutil.ReadDir(dirPath)
+	if err != nil {
+		return fmt.Errorf("读取目录失败: %v", err)
+	}
+
+	for _, entry := range entries {
+		if !entry.IsDir() {
+			continue
+		}
+
+		// 检查是否是纯数字命名的目录（发文序列号）
+		if p.isNumericFileName(entry.Name()) {
+			serialNumber := entry.Name()
+			serialDir := filepath.Join(dirPath, serialNumber)
+
+			log.Printf("🔍 处理发文序列号目录: %s", serialNumber)
+
+			// 查找processed子目录
+			processedDir := filepath.Join(serialDir, "processed")
+			if _, err := os.Stat(processedDir); err == nil {
+				// 解析processed目录
+				if err := p.parseProcessedDirectory(processedDir, serialNumber); err != nil {
+					log.Printf("解析processed目录失败 %s: %v", serialNumber, err)
+					p.stats.ParseFailed++
+				} else {
+					log.Printf("✅ 成功处理发文序列号: %s", serialNumber)
+					p.stats.ParseSuccess++
+				}
+			} else {
+				// 直接解析发文序列号目录
+				if err := p.parseSerialNumberDirectory(serialDir, serialNumber); err != nil {
+					log.Printf("解析发文序列号目录失败 %s: %v", serialNumber, err)
+					p.stats.ParseFailed++
+				} else {
+					log.Printf("✅ 成功处理发文序列号: %s", serialNumber)
+					p.stats.ParseSuccess++
+				}
+			}
+			p.stats.TotalXMLFiles++
+		}
+	}
+
+	fmt.Println("=== 新版结构解析完成 ===")
+	p.printStats()
+	return nil
+}
+
+// parseTraditionalDirectory 解析传统结构目录
+func (p *PatentParser) parseTraditionalDirectory(dirPath string) error {
 	// 遍历输出目录
 	err := filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
 		if err != nil {
@@ -174,9 +278,349 @@ func (p *PatentParser) ParseDirectory(dirPath string) error {
 		return fmt.Errorf("遍历目录失败: %v", err)
 	}
 
-	fmt.Println("=== 解析完成 ===")
+	fmt.Println("=== 传统结构解析完成 ===")
 	p.printStats()
 	return nil
+}
+
+// parseProcessedDirectory 解析processed目录
+func (p *PatentParser) parseProcessedDirectory(processedDir, serialNumber string) error {
+	log.Printf("📋 解析processed目录: %s", processedDir)
+
+	// 查找list.xml文件
+	listXMLPath := filepath.Join(processedDir, "list.xml")
+	if _, err := os.Stat(listXMLPath); os.IsNotExist(err) {
+		return fmt.Errorf("未找到list.xml文件")
+	}
+
+	// 解析list.xml
+	listData, err := p.parseListXML(listXMLPath)
+	if err != nil {
+		return fmt.Errorf("解析list.xml失败: %v", err)
+	}
+
+	// 查找PDF文件
+	var pdfFilePath string
+	files, err := ioutil.ReadDir(processedDir)
+	if err != nil {
+		return fmt.Errorf("读取processed目录失败: %v", err)
+	}
+
+	for _, file := range files {
+		if !file.IsDir() && strings.HasSuffix(strings.ToLower(file.Name()), ".pdf") {
+			pdfFilePath = filepath.Join(processedDir, file.Name())
+			break
+		}
+	}
+
+	// 转换相对路径
+	relativeListXML := strings.TrimPrefix(listXMLPath, "./")
+	relativePdfFile := ""
+	if pdfFilePath != "" {
+		relativePdfFile = strings.TrimPrefix(pdfFilePath, "./")
+	}
+
+	// 创建简化的通知书记录（新版结构）
+	if err := p.saveNewStructureToDatabase(listData, relativeListXML, relativePdfFile, serialNumber); err != nil {
+		return fmt.Errorf("保存新版结构数据失败: %v", err)
+	}
+
+	return nil
+}
+
+// parseSerialNumberDirectory 解析发文序列号目录
+func (p *PatentParser) parseSerialNumberDirectory(serialDir, serialNumber string) error {
+	log.Printf("📋 解析发文序列号目录: %s", serialNumber)
+
+	var listFile, pdfFile string
+	var noticeCode string
+
+	// 遍历目录查找文件
+	err := filepath.Walk(serialDir, func(path string, info os.FileInfo, err error) error {
+		if err != nil {
+			return err
+		}
+
+		if info.IsDir() {
+			return nil
+		}
+
+		fileName := info.Name()
+		ext := strings.ToLower(filepath.Ext(fileName))
+
+		// 查找list文件
+		if strings.Contains(strings.ToLower(fileName), "list") {
+			listFile = path
+		}
+
+		// 查找PDF文件（数字+.pdf格式）
+		if ext == ".pdf" {
+			baseName := strings.TrimSuffix(fileName, ".pdf")
+			if p.isNumericFileName(baseName) {
+				pdfFile = path
+				noticeCode = baseName
+			}
+		}
+
+		return nil
+	})
+
+	if err != nil {
+		return fmt.Errorf("遍历发文序列号目录失败: %v", err)
+	}
+
+	// 如果没有找到list文件，创建一个简化的list结构
+	if listFile == "" {
+		if err := p.createSimplifiedListXML(serialDir, serialNumber, noticeCode); err != nil {
+			log.Printf("创建简化list.xml失败: %v", err)
+		}
+		listFile = filepath.Join(serialDir, "list.xml")
+	}
+
+	// 解析list.xml
+	listData, err := p.parseListXML(listFile)
+	if err != nil {
+		return fmt.Errorf("解析list.xml失败: %v", err)
+	}
+
+	// 转换相对路径
+	relativeListXML := strings.TrimPrefix(listFile, "./")
+	relativePdfFile := ""
+	if pdfFile != "" {
+		relativePdfFile = strings.TrimPrefix(pdfFile, "./")
+	}
+
+	// 保存到数据库
+	if err := p.saveNewStructureToDatabase(listData, relativeListXML, relativePdfFile, serialNumber); err != nil {
+		return fmt.Errorf("保存数据失败: %v", err)
+	}
+
+	return nil
+}
+
+// isNumericFileName 检查文件名是否为纯数字
+func (p *PatentParser) isNumericFileName(filename string) bool {
+	if len(filename) == 0 {
+		return false
+	}
+
+	for _, char := range filename {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
+}
+
+// createSimplifiedListXML 创建简化的list.xml文件
+func (p *PatentParser) createSimplifiedListXML(serialDir, serialNumber, noticeCode string) error {
+	// 根据通知书编码获取通知书名称
+	noticeName := p.getNoticeNameByCode(noticeCode)
+	if noticeName == "" {
+		noticeName = "未知通知书"
+	}
+
+	// 创建简化的XML内容
+	xmlContent := fmt.Sprintf(`<?xml version="1.0" encoding="UTF-8"?>
+<data-bus>
+    <FAWENXLH>%s</FAWENXLH>
+    <TONGZHISID>%s</TONGZHISID>
+    <QIANZHANGBJ>0</QIANZHANGBJ>
+    <TONGZHISXJ>
+        <QIANMINGXX>
+            <QIANMINGXX></QIANMINGXX>
+        </QIANMINGXX>
+        <SHUXINGXX>
+            <ANJUANH></ANJUANH>
+            <SHENQINGR></SHENQINGR>
+            <FAMINGLX></FAMINGLX>
+            <ZIPBID></ZIPBID>
+            <TONGZHISBM>%s</TONGZHISBM>
+            <TONGZHISMC>%s</TONGZHISMC>
+            <FAWENR>%s</FAWENR>
+            <SHENQINGH></SHENQINGH>
+            <FAMINGMC></FAMINGMC>
+            <QIXIAN></QIXIAN>
+            <NEIBUBH></NEIBUBH>
+            <SHOUCINF_ND></SHOUCINF_ND>
+        </SHUXINGXX>
+    </TONGZHISXJ>
+    <WJFJXX>
+    </WJFJXX>
+</data-bus>`, serialNumber, serialNumber, noticeCode, noticeName, time.Now().Format("20060102"))
+
+	// 写入文件
+	listXMLPath := filepath.Join(serialDir, "list.xml")
+	return ioutil.WriteFile(listXMLPath, []byte(xmlContent), 0644)
+}
+
+// getNoticeNameByCode 根据通知书编码获取通知书名称
+func (p *PatentParser) getNoticeNameByCode(code string) string {
+	// 通知书编码映射表
+	noticeMap := map[string]string{
+		"200101": "专利申请受理通知书",
+		"200021": "费用减缴审批通知书",
+		"200602": "办理登记手续通知书",
+		"200028": "手续合格通知书",
+		"200701": "缴费通知书",
+		"210401": "第一次审查意见通知书",
+		"400002": "实用新型专利证书",
+		"210304": "发明专利申请初步审查合格通知书",
+		"220302": "第N次补正通知书",
+		"220301": "第N次审查意见通知书",
+		"210308": "发明专利申请公布及进入实质审查通知书",
+		"210403": "第N次审查意见通知书",
+		"200103": "缴纳申请费通知书",
+		"210305": "发明专利申请公布通知书",
+		"200020": "审查业务专用函",
+		"200023": "视为未提出通知书",
+		"200022": "视为撤回通知书",
+		"200702": "专利权终止通知书",
+		"210407": "驳回决定",
+		"200305": "驳回决定",
+		"230301": "第N次补正通知书",
+		"210302": "补正通知书",
+		"400003": "外观设计专利证书",
+		"200601": "视为放弃取得专利权通知书",
+		"200026": "恢复权利请求审批通知书",
+		"230302": "第N次审查意见通知书",
+		"210307": "发明专利申请进入实质审查阶段通知书",
+		"200029": "办理手续补正通知书",
+		"400001": "发明专利证书",
+		"200027": "退款审批通知书",
+		"200301": "重新确定申请日通知书",
+		"200032": "办理恢复权利手续补正通知书",
+		"200905": "复审请求受理通知书",
+		"200025": "修改更正通知书",
+		"200912": "复审决定书（首页）",
+		"200024": "延长期限审批通知书",
+		"200031": "补缴费用通知书",
+		"210306": "实审请求期限届满前通知书",
+		"200047": "专利申请停止优先审查通知书",
+		"200102": "文件不受理通知书",
+		"200913": "复审案件结案通知书",
+	}
+
+	return noticeMap[code]
+}
+
+// saveNewStructureToDatabase 保存新版结构数据到数据库
+func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listXMLPath, pdfFilePath, serialNumber string) error {
+	now := time.Now()
+
+	// 解析发文日期
+	var fawenrq *time.Time
+	if listData.TongzhiInfo.Shuxingxx.Fawenr != "" {
+		if parsedTime, err := time.Parse("20060102", listData.TongzhiInfo.Shuxingxx.Fawenr); err == nil {
+			fawenrq = &parsedTime
+		}
+	}
+
+	// 解析申请日期
+	var shenqingr *time.Time
+	if listData.TongzhiInfo.Shuxingxx.Shenqingr != "" {
+		if parsedTime, err := time.Parse("20060102", listData.TongzhiInfo.Shuxingxx.Shenqingr); err == nil {
+			shenqingr = &parsedTime
+		}
+	}
+
+	// 计算费用提醒日期
+	var feeReminderDate *time.Time
+	var feeReminderType string
+	if shenqingr != nil && listData.TongzhiInfo.Shuxingxx.Tongzhismc != "" {
+		feeReminderType = listData.TongzhiInfo.Shuxingxx.Tongzhismc
+		feeReminderDate = p.calculateFeeReminderDate(feeReminderType, *shenqingr)
+	}
+
+	// 创建通知书记录
+	notice := &model.PatentNotice{
+		TONGZHISBH:        listData.TongzhiInfo.Shuxingxx.Tongzhisbm,
+		TONGZHISID:        listData.Tongzhisid,
+		TONGZHISDM:        listData.TongzhiInfo.Shuxingxx.Tongzhisbm,
+		TONGZHISMC:        listData.TongzhiInfo.Shuxingxx.Tongzhismc,
+		FAMINGMC:          listData.TongzhiInfo.Shuxingxx.Famingmc,
+		FAWENXLH:          listData.Fawenxlh,
+		SHENQINGBH:        listData.TongzhiInfo.Shuxingxx.Shenqingh,
+		SHENQINGR:         shenqingr,
+		FAWENRQ:           fawenrq,
+		FeeReminderDate:   feeReminderDate,
+		FeeReminderType:   feeReminderType,
+		QIANMINGXX:        listData.TongzhiInfo.Qianmingxx.Qianmingxx,
+		XIAZAIRQ:          now.Format("20060102"),
+		XIAZAICS:          "1",
+		ZHUANGTAI:         "待处理",
+		SHIFOUSC:          "0",
+		DaoChuZT:          "pending",
+		NEIBUBH:           listData.TongzhiInfo.Shuxingxx.Neibubh,
+		ShouCiNFND:        listData.TongzhiInfo.Shuxingxx.ShoucinfoNd,
+		QIANZHANGBJ:       listData.Qianzhangbj,
+		ListXMLPath:       listXMLPath,
+		DetailXMLPath:     "", // 新版结构没有详情XML
+		ZipFilePath:       "", // 新版结构没有ZIP文件
+		SignatureFilePath: "", // 新版结构没有签名文件
+		CreatedAt:         now,
+		UpdatedAt:         now,
+	}
+
+	// 处理通知书记录
+	if err := p.handleNoticeUpsert(notice); err != nil {
+		return fmt.Errorf("保存通知书失败: %v", err)
+	}
+	p.stats.TotalNotices++
+
+	// 如果有PDF文件，保存附件记录
+	if pdfFilePath != "" {
+		if err := p.saveNewStructureAttachment(notice.TONGZHISID, notice.TONGZHISBH, pdfFilePath); err != nil {
+			log.Printf("保存PDF附件失败: %v", err)
+		} else {
+			p.stats.TotalAttachments++
+		}
+	}
+
+	return nil
+}
+
+// saveNewStructureAttachment 保存新版结构的附件
+func (p *PatentParser) saveNewStructureAttachment(tongzhisid, tongzhisbh, pdfFilePath string) error {
+	// 获取文件信息
+	fileInfo, err := os.Stat(pdfFilePath)
+	if err != nil {
+		return fmt.Errorf("获取文件信息失败: %v", err)
+	}
+
+	// 创建附件记录
+	attachment := &model.PatentAttachment{
+		FUJIANBH:     fmt.Sprintf("%s_%s", tongzhisid, filepath.Base(pdfFilePath)), // 生成唯一的附件编号
+		TONGZHISID:   tongzhisid,
+		TONGZHISBH:   tongzhisbh,
+		WENJIANLX:    "通知书正文",
+		FUJIANLX:     "PDF",
+		FUJIANMC:     filepath.Base(pdfFilePath),
+		WENJIANBH:    filepath.Base(pdfFilePath),
+		CHUANGJIANRQ: time.Now().Format("20060102"),
+		FUJIANDX:     fmt.Sprintf("%d", fileInfo.Size()),
+		FilePath:     pdfFilePath,
+		RelativePath: strings.TrimPrefix(pdfFilePath, "./"),
+		FileExists:   true,
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	}
+
+	// 检查是否已存在
+	var existingAttachment model.PatentAttachment
+	result := p.db.Where("tongzhisid = ? AND fujianmc = ?", tongzhisid, attachment.FUJIANMC).First(&existingAttachment)
+
+	if result.Error == nil {
+		// 更新现有记录
+		attachment.ID = existingAttachment.ID
+		attachment.CreatedAt = existingAttachment.CreatedAt
+		return p.db.Save(attachment).Error
+	} else if result.Error == gorm.ErrRecordNotFound {
+		// 插入新记录
+		return p.db.Create(attachment).Error
+	} else {
+		return result.Error
+	}
 }
 
 // GetStats 获取统计信息
@@ -437,12 +881,39 @@ func (p *PatentParser) parseNoticeDetailXML(filePath string) (*PatentNoticeDetai
 func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *PatentDetailXML, noticeDetailData *PatentNoticeDetailXML, listXMLPath, detailXMLPath, zipFilePath, signatureFilePath string, tifFiles []string) error {
 	now := time.Now()
 
-	// 解析日期
+	// 解析发文日期
 	var fawenrq *time.Time
 	if listData.TongzhiInfo.Shuxingxx.Fawenr != "" {
 		if parsedTime, err := time.Parse("20060102", listData.TongzhiInfo.Shuxingxx.Fawenr); err == nil {
 			fawenrq = &parsedTime
 		}
+	}
+
+	// 解析申请日期
+	var shenqingr *time.Time
+	if listData.TongzhiInfo.Shuxingxx.Shenqingr != "" {
+		if parsedTime, err := time.Parse("20060102", listData.TongzhiInfo.Shuxingxx.Shenqingr); err == nil {
+			shenqingr = &parsedTime
+		}
+	}
+
+	// 解析缴费截止日期 (pay_deadline_date) 并保存到 DAFURQ 字段
+	var dafurq *time.Time
+	if detailXMLPath != "" {
+		if payDeadlineDate := p.extractPayDeadlineDate(detailXMLPath); payDeadlineDate != nil {
+			dafurq = payDeadlineDate
+			log.Printf("✅ 成功解析缴费截止日期: %s -> DAFURQ: %s",
+				listData.TongzhiInfo.Shuxingxx.Tongzhisbm,
+				dafurq.Format("2006-01-02"))
+		}
+	}
+
+	// 计算费用提醒日期
+	var feeReminderDate *time.Time
+	var feeReminderType string
+	if shenqingr != nil && listData.TongzhiInfo.Shuxingxx.Tongzhismc != "" {
+		feeReminderType = listData.TongzhiInfo.Shuxingxx.Tongzhismc
+		feeReminderDate = p.calculateFeeReminderDate(feeReminderType, *shenqingr)
 	}
 
 	// 创建通知书记录
@@ -454,7 +925,11 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 		FAMINGMC:          listData.TongzhiInfo.Shuxingxx.Famingmc,
 		FAWENXLH:          listData.Fawenxlh,
 		SHENQINGBH:        listData.TongzhiInfo.Shuxingxx.Shenqingh,
+		SHENQINGR:         shenqingr,
 		FAWENRQ:           fawenrq,
+		DAFURQ:            dafurq, // 保存缴费截止日期到答复日期字段
+		FeeReminderDate:   feeReminderDate,
+		FeeReminderType:   feeReminderType,
 		QIANMINGXX:        listData.TongzhiInfo.Qianmingxx.Qianmingxx,
 		XIAZAIRQ:          now.Format("20060102"),
 		XIAZAICS:          "1",
@@ -491,6 +966,71 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 	// 扫描并保存附件
 	if err := p.scanAndSaveAttachments(listData.Tongzhisid, listData.TongzhiInfo.Shuxingxx.Tongzhisbm); err != nil {
 		log.Printf("⚠️  附件扫描失败 (通知书ID: %s): %v", listData.Tongzhisid, err)
+	}
+
+	return nil
+}
+
+// extractPayDeadlineDate 从通知书详情XML中提取缴费截止日期
+func (p *PatentParser) extractPayDeadlineDate(detailXMLPath string) *time.Time {
+	if detailXMLPath == "" {
+		return nil
+	}
+
+	// 读取XML文件内容
+	data, err := ioutil.ReadFile(detailXMLPath)
+	if err != nil {
+		log.Printf("⚠️  读取详情XML文件失败: %v", err)
+		return nil
+	}
+
+	// 检查是否是GBK编码，如果是则转换为UTF-8
+	dataStr := string(data)
+	if strings.Contains(dataStr[:100], "encoding=\"GBK\"") || strings.Contains(dataStr[:100], "encoding=\"gbk\"") {
+		// 先转换编码
+		decoder := simplifiedchinese.GBK.NewDecoder()
+		reader := transform.NewReader(strings.NewReader(dataStr), decoder)
+		utf8Data, err := ioutil.ReadAll(reader)
+		if err != nil {
+			log.Printf("⚠️  GBK编码转换失败: %v", err)
+			return nil
+		}
+		// 替换编码声明
+		dataStr = string(utf8Data)
+		dataStr = strings.Replace(dataStr, "encoding=\"GBK\"", "encoding=\"UTF-8\"", 1)
+		dataStr = strings.Replace(dataStr, "encoding=\"gbk\"", "encoding=\"UTF-8\"", 1)
+	}
+
+	// 使用正则表达式或字符串搜索提取 pay_deadline_date 字段
+	if strings.Contains(dataStr, "<pay_deadline_date") {
+		start := strings.Index(dataStr, "<pay_deadline_date")
+		if start != -1 {
+			end := strings.Index(dataStr[start:], "</pay_deadline_date>")
+			if end != -1 {
+				// 提取标签内容
+				section := dataStr[start : start+end]
+				if tagStart := strings.Index(section, ">"); tagStart != -1 {
+					dateStr := strings.TrimSpace(section[tagStart+1:])
+
+					// 尝试解析日期，支持多种格式
+					dateFormats := []string{
+						"20060102",   // 20181231
+						"2006-01-02", // 2018-12-31
+						"2006/01/02", // 2018/12/31
+						"2006.01.02", // 2018.12.31
+					}
+
+					for _, format := range dateFormats {
+						if parsedTime, err := time.Parse(format, dateStr); err == nil {
+							log.Printf("🎯 成功解析缴费截止日期: %s -> %s", dateStr, parsedTime.Format("2006-01-02"))
+							return &parsedTime
+						}
+					}
+
+					log.Printf("⚠️  无法解析缴费截止日期格式: %s", dateStr)
+				}
+			}
+		}
 	}
 
 	return nil
@@ -794,6 +1334,13 @@ func (p *PatentParser) insertNewNotice(notice *model.PatentNotice) error {
 	}
 
 	log.Printf("✅ 成功插入通知书记录 ID: %d", notice.ID)
+
+	// 自动创建缴费提醒记录（如果有申请日期且费用提醒日期在1年内）
+	if err := p.createFeeReminderIfNeeded(notice); err != nil {
+		log.Printf("⚠️ 创建缴费提醒记录失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
 	return nil
 }
 
@@ -976,4 +1523,77 @@ func (p *PatentParser) getFileSize(filePath string) int64 {
 // TestScanAttachments 公开的测试方法，用于测试附件扫描
 func (p *PatentParser) TestScanAttachments(tongzhisid, tongzhisbh string) error {
 	return p.scanAndSaveAttachments(tongzhisid, tongzhisbh)
+}
+
+// calculateFeeReminderDate 计算费用提醒日期
+func (p *PatentParser) calculateFeeReminderDate(noticeType string, applicationDate time.Time) *time.Time {
+	var reminderDate time.Time
+
+	// 根据通知书类型计算费用提醒日期
+	switch noticeType {
+	case "第一次审查意见通知书":
+		// 申请日 + 4个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 4, 15)
+	case "第二次审查意见通知书", "第三次审查意见通知书", "第四次审查意见通知书",
+		"第二/三/四次审查意见通知书", "办理登记手续通知书", "缴费通知书":
+		// 申请日 + 2个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 2, 15)
+	default:
+		// 其他类型通知书：申请日 + 30天
+		reminderDate = applicationDate.AddDate(0, 0, 30)
+	}
+
+	log.Printf("✅ 费用提醒日期计算 - 通知书类型: %s, 申请日期: %s, 提醒日期: %s",
+		noticeType, applicationDate.Format("2006-01-02"), reminderDate.Format("2006-01-02"))
+
+	return &reminderDate
+}
+
+// createFeeReminderIfNeeded 如果需要，创建缴费提醒记录
+func (p *PatentParser) createFeeReminderIfNeeded(notice *model.PatentNotice) error {
+	// 检查是否有申请日期和费用提醒日期
+	if notice.SHENQINGR == nil || notice.FeeReminderDate == nil {
+		log.Printf("⏭️ 跳过创建缴费提醒：申请日期或费用提醒日期为空")
+		return nil
+	}
+
+	// 检查费用提醒日期是否在1年内
+	now := time.Now()
+	oneYearLater := now.AddDate(1, 0, 0)
+
+	if notice.FeeReminderDate.After(oneYearLater) {
+		log.Printf("⏭️ 跳过创建缴费提醒：费用提醒日期超过1年 (%s)", notice.FeeReminderDate.Format("2006-01-02"))
+		return nil
+	}
+
+	// 检查是否已存在缴费提醒记录
+	var existingReminder model.FeeReminder
+	err := p.db.Where("shenqingbh = ? AND reminder_type = ?", notice.SHENQINGBH, "email").First(&existingReminder).Error
+	if err == nil {
+		log.Printf("⏭️ 跳过创建缴费提醒：已存在记录 (ID: %d)", existingReminder.ID)
+		return nil
+	}
+
+	// 计算提醒时间（费用提醒日期前5天）
+	reminderDate := notice.FeeReminderDate.AddDate(0, 0, -5)
+
+	// 创建缴费提醒记录
+	feeReminder := model.FeeReminder{
+		SHENQINGBH:      notice.SHENQINGBH,
+		ReminderType:    "email", // 默认邮件提醒
+		ReminderDate:    reminderDate,
+		IsSent:          false,
+		ReminderContent: fmt.Sprintf("您的专利申请 %s (%s) 的费用提醒时间即将到期，请及时处理。", notice.SHENQINGBH, notice.FAMINGMC),
+		CreatedAt:       time.Now(),
+		UpdatedAt:       time.Now(),
+	}
+
+	if err := p.db.Create(&feeReminder).Error; err != nil {
+		return fmt.Errorf("创建缴费提醒记录失败: %v", err)
+	}
+
+	log.Printf("✅ 成功创建缴费提醒记录 ID: %d, 申请号: %s, 提醒时间: %s",
+		feeReminder.ID, feeReminder.SHENQINGBH, feeReminder.ReminderDate.Format("2006-01-02"))
+
+	return nil
 }

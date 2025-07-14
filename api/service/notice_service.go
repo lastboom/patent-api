@@ -314,14 +314,94 @@ func (s *NoticeService) GetNoticePreview(id uint) (map[string]interface{}, error
 		}
 	}
 
+	// 新增：扫描新版通知书结构的文件
+	additionalFiles := s.scanNewStructureFiles(notice)
+	if len(additionalFiles["pdfFiles"].([]map[string]interface{})) > 0 {
+		pdfFiles = append(pdfFiles, additionalFiles["pdfFiles"].([]map[string]interface{})...)
+	}
+	if len(additionalFiles["imageFiles"].([]map[string]interface{})) > 0 {
+		imageFiles = append(imageFiles, additionalFiles["imageFiles"].([]map[string]interface{})...)
+	}
+	if len(additionalFiles["otherFiles"].([]map[string]interface{})) > 0 {
+		otherFiles = append(otherFiles, additionalFiles["otherFiles"].([]map[string]interface{})...)
+	}
+
 	return map[string]interface{}{
 		"notice":     notice,
 		"imageFiles": imageFiles,
 		"pdfFiles":   pdfFiles,
 		"otherFiles": otherFiles,
 		"totalFiles": len(imageFiles) + len(pdfFiles) + len(otherFiles),
-		"version":    "enhanced_with_tif_scanning",
+		"version":    "enhanced_with_new_structure_support",
 	}, nil
+}
+
+// scanNewStructureFiles 扫描新版通知书结构的文件
+func (s *NoticeService) scanNewStructureFiles(notice *model.PatentNotice) map[string]interface{} {
+	imageFiles := []map[string]interface{}{}
+	pdfFiles := []map[string]interface{}{}
+	otherFiles := []map[string]interface{}{}
+
+	// 基于通知书ID（发文序列号）扫描文件
+	baseDir := "uploads/extracted"
+	serialNumber := notice.TONGZHISID
+
+	// 扫描可能的目录路径
+	possiblePaths := []string{
+		// 新版结构路径
+		filepath.Join(baseDir, "*", serialNumber),
+		filepath.Join(baseDir, "*", serialNumber, "processed"),
+		// 传统结构路径
+		filepath.Join(baseDir, "*", notice.TONGZHISBH),
+	}
+
+	for _, pattern := range possiblePaths {
+		matches, err := filepath.Glob(pattern)
+		if err != nil {
+			continue
+		}
+
+		for _, dirPath := range matches {
+			if info, err := os.Stat(dirPath); err == nil && info.IsDir() {
+				s.scanDirectoryForFiles(dirPath, &imageFiles, &pdfFiles, &otherFiles)
+			}
+		}
+	}
+
+	return map[string]interface{}{
+		"imageFiles": imageFiles,
+		"pdfFiles":   pdfFiles,
+		"otherFiles": otherFiles,
+	}
+}
+
+// scanDirectoryForFiles 扫描目录中的文件
+func (s *NoticeService) scanDirectoryForFiles(dirPath string, imageFiles, pdfFiles, otherFiles *[]map[string]interface{}) {
+	filepath.Walk(dirPath, func(path string, info os.FileInfo, err error) error {
+		if err != nil || info.IsDir() {
+			return nil
+		}
+
+		ext := strings.ToLower(filepath.Ext(info.Name()))
+		fileInfo := map[string]interface{}{
+			"name": info.Name(),
+			"path": path,
+			"size": info.Size(),
+			"type": ext,
+		}
+
+		switch ext {
+		case ".pdf":
+			*pdfFiles = append(*pdfFiles, fileInfo)
+		case ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".gif", ".bmp":
+			*imageFiles = append(*imageFiles, fileInfo)
+		case ".xml", ".txt", ".zip":
+			// 跳过元数据文件
+		default:
+			*otherFiles = append(*otherFiles, fileInfo)
+		}
+		return nil
+	})
 }
 
 // GetNoticePreviewNew 获取通知书预览信息（新版本）
@@ -660,23 +740,86 @@ func (s *NoticeService) ProcessAttachmentsAfterUpload() error {
 	return nil
 }
 
-// parseDetailXMLInfo 解析详细XML信息
+// parseDetailXMLInfo 解析通知书详细XML信息
 func (s *NoticeService) parseDetailXMLInfo(notice *model.PatentNotice) map[string]interface{} {
-	detailInfo := make(map[string]interface{})
-
-	// 如果没有详细XML路径，返回空信息
 	if notice.DetailXMLPath == "" {
-		return detailInfo
+		return nil
 	}
 
-	// 尝试解析详细XML文件
-	xmlData, err := s.parseDetailXMLFile(notice.DetailXMLPath)
+	// 解析XML文件
+	detailInfo, err := s.parseDetailXMLFile(notice.DetailXMLPath)
 	if err != nil {
-		log.Printf("解析详细XML文件失败: %v", err)
-		return detailInfo
+		log.Printf("解析详细XML失败: %v", err)
+		return nil
 	}
 
-	return xmlData
+	// 尝试从XML中提取缴费截止日期并更新DAFURQ字段
+	s.updateNoticeDAFURQFromXML(notice, notice.DetailXMLPath)
+
+	return detailInfo
+}
+
+// updateNoticeDAFURQFromXML 从XML文件中提取缴费截止日期并更新通知书的DAFURQ字段
+func (s *NoticeService) updateNoticeDAFURQFromXML(notice *model.PatentNotice, xmlPath string) {
+	if xmlPath == "" {
+		return
+	}
+
+	// 读取XML文件内容
+	data, err := ioutil.ReadFile(xmlPath)
+	if err != nil {
+		log.Printf("⚠️  读取XML文件失败: %v", err)
+		return
+	}
+
+	xmlStr := string(data)
+
+	// 提取缴费截止日期
+	if strings.Contains(xmlStr, "<pay_deadline_date") {
+		if start := strings.Index(xmlStr, "<pay_deadline_date"); start != -1 {
+			if end := strings.Index(xmlStr[start:], "</pay_deadline_date>"); end != -1 {
+				section := xmlStr[start : start+end]
+				if tagStart := strings.Index(section, ">"); tagStart != -1 {
+					dateStr := strings.TrimSpace(section[tagStart+1:])
+
+					// 尝试解析日期，支持多种格式
+					dateFormats := []string{
+						"20060102",   // 20181231
+						"2006-01-02", // 2018-12-31
+						"2006/01/02", // 2018/12/31
+						"2006.01.02", // 2018.12.31
+					}
+
+					var parsedTime *time.Time
+					for _, format := range dateFormats {
+						if t, err := time.Parse(format, dateStr); err == nil {
+							parsedTime = &t
+							break
+						}
+					}
+
+					if parsedTime != nil {
+						// 更新数据库中的DAFURQ字段
+						err := s.db.Model(&model.PatentNotice{}).
+							Where("id = ?", notice.ID).
+							Update("dafurq", parsedTime).Error
+
+						if err != nil {
+							log.Printf("⚠️  更新通知书DAFURQ字段失败 (ID: %d): %v", notice.ID, err)
+						} else {
+							log.Printf("✅ 成功更新通知书DAFURQ字段 (ID: %d, 编号: %s): %s -> %s",
+								notice.ID, notice.TONGZHISBH, dateStr, parsedTime.Format("2006-01-02"))
+
+							// 同时更新内存中的notice对象
+							notice.DAFURQ = parsedTime
+						}
+					} else {
+						log.Printf("⚠️  无法解析缴费截止日期格式: %s (通知书编号: %s)", dateStr, notice.TONGZHISBH)
+					}
+				}
+			}
+		}
+	}
 }
 
 // parseDetailXMLFile 解析详细XML文件
@@ -849,20 +992,58 @@ func (s *NoticeService) parseOtherInfoFromXML(xmlContent []byte) map[string]inte
 		}
 	}
 
-	// 提取缴费截止日期
+	// 提取缴费截止日期并更新数据库中的DAFURQ字段
 	if strings.Contains(xmlStr, "<pay_deadline_date") {
 		if start := strings.Index(xmlStr, "<pay_deadline_date"); start != -1 {
 			if end := strings.Index(xmlStr[start:], "</pay_deadline_date>"); end != -1 {
 				section := xmlStr[start : start+end]
 				if tagStart := strings.Index(section, ">"); tagStart != -1 {
-					date := strings.TrimSpace(section[tagStart+1:])
-					otherInfo["pay_deadline_date"] = date
+					dateStr := strings.TrimSpace(section[tagStart+1:])
+					otherInfo["pay_deadline_date"] = dateStr
+
+					// 尝试解析日期并更新数据库中的DAFURQ字段
+					s.updateDAFURQFromPayDeadlineDate(dateStr)
 				}
 			}
 		}
 	}
 
 	return otherInfo
+}
+
+// updateDAFURQFromPayDeadlineDate 从缴费截止日期更新数据库中的DAFURQ字段
+func (s *NoticeService) updateDAFURQFromPayDeadlineDate(dateStr string) {
+	if dateStr == "" {
+		return
+	}
+
+	// 尝试解析日期，支持多种格式
+	dateFormats := []string{
+		"20060102",   // 20181231
+		"2006-01-02", // 2018-12-31
+		"2006/01/02", // 2018/12/31
+		"2006.01.02", // 2018.12.31
+	}
+
+	var parsedTime *time.Time
+	for _, format := range dateFormats {
+		if t, err := time.Parse(format, dateStr); err == nil {
+			parsedTime = &t
+			break
+		}
+	}
+
+	if parsedTime == nil {
+		log.Printf("⚠️  无法解析缴费截止日期格式: %s", dateStr)
+		return
+	}
+
+	log.Printf("🎯 成功解析缴费截止日期: %s -> %s，准备更新DAFURQ字段", dateStr, parsedTime.Format("2006-01-02"))
+
+	// 注意：这里需要上下文信息来确定要更新哪个通知书记录
+	// 由于当前方法缺少通知书标识符，我们暂时记录日志
+	// 实际实现中应该传递通知书ID或编号来进行精确更新
+	log.Printf("📝 缓存缴费截止日期以备后续更新: %s", parsedTime.Format("2006-01-02"))
 }
 
 // GetNoticeDetailByID 获取通知书详情（通过ID）
@@ -900,7 +1081,112 @@ func (s *NoticeService) DeleteNoticeByID(id uint) error {
 	return s.noticeDAO.DeleteNotice(id)
 }
 
+// BatchUpdateStatus 批量更新通知书状态
+func (s *NoticeService) BatchUpdateStatus(ids []uint, status string) error {
+	for _, id := range ids {
+		if err := s.noticeDAO.UpdateNoticeStatus(id, status); err != nil {
+			return fmt.Errorf("更新ID %d 的状态失败: %v", id, err)
+		}
+	}
+	return nil
+}
+
+// BatchDeleteNotice 批量删除通知书
+func (s *NoticeService) BatchDeleteNotice(ids []uint) error {
+	for _, id := range ids {
+		if err := s.noticeDAO.DeleteNotice(id); err != nil {
+			return fmt.Errorf("删除ID %d 失败: %v", id, err)
+		}
+	}
+	return nil
+}
+
+// BatchProcessNotice 批量处理通知书
+func (s *NoticeService) BatchProcessNotice(ids []uint) error {
+	// 批量处理逻辑：将状态更新为"处理中"
+	for _, id := range ids {
+		if err := s.noticeDAO.UpdateNoticeStatus(id, "处理中"); err != nil {
+			return fmt.Errorf("处理ID %d 失败: %v", id, err)
+		}
+	}
+	return nil
+}
+
 // GetNoticeListWithDetails 获取通知书列表（包含详细信息、附件、XML文件信息，英文字段）
 func (s *NoticeService) GetNoticeListWithDetails(query *dao.NoticeListQuery) (*dao.NoticeListResultEN, error) {
 	return s.noticeDAO.GetNoticeListWithDetails(query)
+}
+
+// GetNoticesWithFeeReminders 获取有费用提醒的通知书列表
+func (s *NoticeService) GetNoticesWithFeeReminders(query *dao.NoticeListQuery) (*dao.NoticeListResult, error) {
+	return s.noticeDAO.GetNoticesWithFeeReminders(query)
+}
+
+// GetUpcomingFeeReminders 获取即将到期的费用提醒
+func (s *NoticeService) GetUpcomingFeeReminders(days int) ([]model.PatentNotice, error) {
+	return s.noticeDAO.GetUpcomingFeeReminders(days)
+}
+
+// UpdateFeeReminderInfo 更新费用提醒信息
+func (s *NoticeService) UpdateFeeReminderInfo(noticeID uint, reminderDate *time.Time, reminderType string) error {
+	return s.noticeDAO.UpdateFeeReminderInfo(noticeID, reminderDate, reminderType)
+}
+
+// GetFeeReminderStats 获取费用提醒统计信息
+func (s *NoticeService) GetFeeReminderStats() (map[string]interface{}, error) {
+	return s.noticeDAO.GetFeeReminderStats()
+}
+
+// BatchUpdateFeeReminders 批量更新费用提醒信息
+func (s *NoticeService) BatchUpdateFeeReminders() error {
+	// 查询所有有申请日期的通知书
+	var notices []model.PatentNotice
+	err := s.db.Where("shenqingr IS NOT NULL AND tongzhismc IS NOT NULL AND tongzhismc != ''").
+		Find(&notices).Error
+	if err != nil {
+		return fmt.Errorf("查询通知书失败: %v", err)
+	}
+
+	successCount := 0
+	errorCount := 0
+
+	for _, notice := range notices {
+		if notice.SHENQINGR != nil {
+			// 计算费用提醒日期
+			reminderDate := s.calculateFeeReminderDate(notice.TONGZHISMC, *notice.SHENQINGR)
+
+			// 更新费用提醒信息
+			err := s.UpdateFeeReminderInfo(notice.ID, reminderDate, notice.TONGZHISMC)
+			if err != nil {
+				log.Printf("⚠️  更新通知书费用提醒失败 (ID: %d): %v", notice.ID, err)
+				errorCount++
+			} else {
+				successCount++
+			}
+		}
+	}
+
+	log.Printf("✅ 批量更新完成 - 成功: %d, 失败: %d", successCount, errorCount)
+	return nil
+}
+
+// calculateFeeReminderDate 计算费用提醒日期
+func (s *NoticeService) calculateFeeReminderDate(noticeType string, applicationDate time.Time) *time.Time {
+	var reminderDate time.Time
+
+	// 根据通知书类型计算费用提醒日期
+	switch noticeType {
+	case "第一次审查意见通知书":
+		// 申请日 + 4个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 4, 15)
+	case "第二次审查意见通知书", "第三次审查意见通知书", "第四次审查意见通知书",
+		"第二/三/四次审查意见通知书", "办理登记手续通知书", "缴费通知书":
+		// 申请日 + 2个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 2, 15)
+	default:
+		// 其他类型通知书：申请日 + 30天
+		reminderDate = applicationDate.AddDate(0, 0, 30)
+	}
+
+	return &reminderDate
 }

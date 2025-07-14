@@ -429,3 +429,83 @@ func (fc *FeeCalculator) GenerateSimpleFeeSchedule(applicationNumber, noticeType
 
 	return nil
 }
+
+// CalculateNoticeReminderDate 计算通知书费用提醒日期
+func (fc *FeeCalculator) CalculateNoticeReminderDate(noticeType string, applicationDate time.Time) *time.Time {
+	log.Printf("🔔 计算费用提醒日期 - 通知书类型: %s, 申请日期: %s", noticeType, applicationDate.Format("2006-01-02"))
+
+	var reminderDate time.Time
+
+	// 根据通知书类型计算费用提醒日期
+	switch noticeType {
+	case "第一次审查意见通知书":
+		// 申请日 + 4个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 4, 15)
+	case "第二次审查意见通知书", "第三次审查意见通知书", "第四次审查意见通知书",
+		"第二/三/四次审查意见通知书", "办理登记手续通知书", "缴费通知书":
+		// 申请日 + 2个月 + 15天
+		reminderDate = applicationDate.AddDate(0, 2, 15)
+	default:
+		// 其他类型通知书：申请日 + 30天
+		reminderDate = applicationDate.AddDate(0, 0, 30)
+	}
+
+	log.Printf("✅ 费用提醒日期计算完成: %s", reminderDate.Format("2006-01-02"))
+	return &reminderDate
+}
+
+// UpdateNoticeReminderInfo 更新通知书费用提醒信息
+func (fc *FeeCalculator) UpdateNoticeReminderInfo(noticeID uint, noticeType string, applicationDate time.Time) error {
+	// 计算费用提醒日期
+	reminderDate := fc.CalculateNoticeReminderDate(noticeType, applicationDate)
+	if reminderDate == nil {
+		return fmt.Errorf("无法计算费用提醒日期")
+	}
+
+	// 更新数据库中的费用提醒信息
+	err := fc.db.Model(&model.PatentNotice{}).
+		Where("id = ?", noticeID).
+		Updates(map[string]interface{}{
+			"fee_reminder_date": reminderDate,
+			"fee_reminder_type": noticeType,
+			"updated_at":        time.Now(),
+		}).Error
+
+	if err != nil {
+		return fmt.Errorf("更新费用提醒信息失败: %v", err)
+	}
+
+	log.Printf("✅ 成功更新费用提醒信息 - 通知书ID: %d, 提醒日期: %s", noticeID, reminderDate.Format("2006-01-02"))
+	return nil
+}
+
+// BatchUpdateNoticeReminders 批量更新费用提醒信息
+func (fc *FeeCalculator) BatchUpdateNoticeReminders() error {
+	log.Printf("🔄 开始批量更新费用提醒信息...")
+
+	// 查询所有有申请日期的通知书
+	var notices []model.PatentNotice
+	err := fc.db.Where("shenqingr IS NOT NULL AND tongzhismc IS NOT NULL AND tongzhismc != ''").
+		Find(&notices).Error
+	if err != nil {
+		return fmt.Errorf("查询通知书失败: %v", err)
+	}
+
+	successCount := 0
+	errorCount := 0
+
+	for _, notice := range notices {
+		if notice.SHENQINGR != nil {
+			err := fc.UpdateNoticeReminderInfo(notice.ID, notice.TONGZHISMC, *notice.SHENQINGR)
+			if err != nil {
+				log.Printf("⚠️  更新通知书费用提醒失败 (ID: %d): %v", notice.ID, err)
+				errorCount++
+			} else {
+				successCount++
+			}
+		}
+	}
+
+	log.Printf("✅ 批量更新完成 - 成功: %d, 失败: %d", successCount, errorCount)
+	return nil
+}

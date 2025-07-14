@@ -92,7 +92,7 @@ export const noticeApi = {
       }
     })
     
-    return api.get('/notice/list-details', { params: mappedParams })
+    return api.get('/notice/list-with-details', { params: mappedParams })
       .then(response => {
         // 确保返回的数据格式正确
         if (response && typeof response === 'object') {
@@ -563,6 +563,34 @@ export const userApi = {
   // 重置密码
   resetPassword(id, newPassword) {
     return api.post(`/user/reset-password/${id}`, { password: newPassword })
+  }
+}
+
+// 费用提醒API
+export const feeReminderNoticeApi = {
+  // 获取有费用提醒的通知书列表
+  getNoticesWithFeeReminders(params = {}) {
+    return api.get('/notice/fee-reminders', { params })
+  },
+  
+  // 获取即将到期的费用提醒
+  getUpcomingFeeReminders(params = {}) {
+    return api.get('/notice/fee-reminders/upcoming', { params })
+  },
+  
+  // 更新费用提醒信息
+  updateFeeReminderInfo(data) {
+    return api.post('/notice/fee-reminders/update', data)
+  },
+  
+  // 获取费用提醒统计信息
+  getFeeReminderStats() {
+    return api.get('/notice/fee-reminders/stats')
+  },
+  
+  // 批量更新费用提醒信息
+  batchUpdateFeeReminders() {
+    return api.post('/notice/fee-reminders/batch-update')
   }
 }
 

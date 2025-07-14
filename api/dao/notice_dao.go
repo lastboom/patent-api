@@ -399,3 +399,134 @@ func (d *NoticeDAO) parseXMLContent(xmlContent []byte) map[string]interface{} {
 
 	return result
 }
+
+// GetNoticesWithFeeReminders 获取有费用提醒的通知书列表
+func (d *NoticeDAO) GetNoticesWithFeeReminders(query *NoticeListQuery) (*NoticeListResult, error) {
+	db := d.db.Model(&model.PatentNotice{}).Where("fee_reminder_date IS NOT NULL")
+
+	// 关键字搜索
+	if query.Keyword != "" {
+		keyword := "%" + query.Keyword + "%"
+		db = db.Where("famingmc LIKE ? OR shenqingbh LIKE ? OR tongzhisbh LIKE ?",
+			keyword, keyword, keyword)
+	}
+
+	// 申请号搜索
+	if query.ShenqingBH != "" {
+		db = db.Where("shenqingbh = ?", query.ShenqingBH)
+	}
+
+	// 通知书类型搜索
+	if query.Tongzhismc != "" {
+		db = db.Where("tongzhismc LIKE ?", "%"+query.Tongzhismc+"%")
+	}
+
+	// 日期范围搜索
+	if query.StartDate != nil {
+		db = db.Where("fee_reminder_date >= ?", query.StartDate)
+	}
+	if query.EndDate != nil {
+		db = db.Where("fee_reminder_date <= ?", query.EndDate)
+	}
+
+	// 获取总数
+	var total int64
+	if err := db.Count(&total).Error; err != nil {
+		return nil, fmt.Errorf("获取通知书总数失败: %v", err)
+	}
+
+	// 分页查询
+	offset := (query.Page - 1) * query.PageSize
+	var notices []model.PatentNotice
+	if err := db.Offset(offset).Limit(query.PageSize).
+		Order("fee_reminder_date ASC").Find(&notices).Error; err != nil {
+		return nil, fmt.Errorf("查询通知书列表失败: %v", err)
+	}
+
+	return &NoticeListResult{
+		List:  notices,
+		Total: total,
+	}, nil
+}
+
+// GetUpcomingFeeReminders 获取即将到期的费用提醒
+func (d *NoticeDAO) GetUpcomingFeeReminders(days int) ([]model.PatentNotice, error) {
+	var notices []model.PatentNotice
+	targetDate := time.Now().AddDate(0, 0, days)
+
+	err := d.db.Where("fee_reminder_date IS NOT NULL AND fee_reminder_date <= ? AND fee_reminder_date >= ?",
+		targetDate, time.Now()).
+		Order("fee_reminder_date ASC").
+		Find(&notices).Error
+
+	if err != nil {
+		return nil, fmt.Errorf("查询即将到期的费用提醒失败: %v", err)
+	}
+
+	return notices, nil
+}
+
+// UpdateFeeReminderInfo 更新费用提醒信息
+func (d *NoticeDAO) UpdateFeeReminderInfo(noticeID uint, reminderDate *time.Time, reminderType string) error {
+	return d.db.Model(&model.PatentNotice{}).
+		Where("id = ?", noticeID).
+		Updates(map[string]interface{}{
+			"fee_reminder_date": reminderDate,
+			"fee_reminder_type": reminderType,
+			"updated_at":        time.Now(),
+		}).Error
+}
+
+// GetFeeReminderStats 获取费用提醒统计信息
+func (d *NoticeDAO) GetFeeReminderStats() (map[string]interface{}, error) {
+	stats := make(map[string]interface{})
+
+	// 总提醒数
+	var totalReminders int64
+	err := d.db.Model(&model.PatentNotice{}).
+		Where("fee_reminder_date IS NOT NULL").
+		Count(&totalReminders).Error
+	if err != nil {
+		return nil, fmt.Errorf("获取总提醒数失败: %v", err)
+	}
+	stats["total_reminders"] = totalReminders
+
+	// 7天内到期
+	var upcomingReminders int64
+	targetDate := time.Now().AddDate(0, 0, 7)
+	err = d.db.Model(&model.PatentNotice{}).
+		Where("fee_reminder_date IS NOT NULL AND fee_reminder_date <= ? AND fee_reminder_date >= ?",
+			targetDate, time.Now()).
+		Count(&upcomingReminders).Error
+	if err != nil {
+		return nil, fmt.Errorf("获取即将到期提醒数失败: %v", err)
+	}
+	stats["upcoming_reminders"] = upcomingReminders
+
+	// 已过期
+	var expiredReminders int64
+	err = d.db.Model(&model.PatentNotice{}).
+		Where("fee_reminder_date IS NOT NULL AND fee_reminder_date < ?", time.Now()).
+		Count(&expiredReminders).Error
+	if err != nil {
+		return nil, fmt.Errorf("获取已过期提醒数失败: %v", err)
+	}
+	stats["expired_reminders"] = expiredReminders
+
+	// 按通知书类型统计
+	var typeStats []struct {
+		FeeReminderType string `json:"fee_reminder_type"`
+		Count           int64  `json:"count"`
+	}
+	err = d.db.Model(&model.PatentNotice{}).
+		Select("fee_reminder_type, COUNT(*) as count").
+		Where("fee_reminder_date IS NOT NULL AND fee_reminder_type IS NOT NULL AND fee_reminder_type != ''").
+		Group("fee_reminder_type").
+		Find(&typeStats).Error
+	if err != nil {
+		return nil, fmt.Errorf("获取类型统计失败: %v", err)
+	}
+	stats["type_stats"] = typeStats
+
+	return stats, nil
+}

@@ -5,8 +5,11 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"patent-api/internal/parser"
+
+	"archive/zip"
 
 	"gorm.io/gorm"
 )
@@ -96,16 +99,90 @@ func (p *PatentParserUtil) ParseFromZipFile(zipFilePath, extractDir string) (*Pa
 		return nil, fmt.Errorf("ZIP文件不存在: %s", zipFilePath)
 	}
 
-	// 解压ZIP文件
-	err := ExtractZip(zipFilePath, extractDir)
+	// 检测ZIP文件结构类型
+	isNestedZip, err := p.detectZipStructure(zipFilePath)
 	if err != nil {
-		return nil, fmt.Errorf("解压ZIP文件失败: %v", err)
+		log.Printf("检测ZIP结构失败: %v", err)
+		// 如果检测失败，尝试使用传统方式解压
+		isNestedZip = false
+	}
+
+	if isNestedZip {
+		log.Printf("🔍 检测到新版嵌套ZIP结构，使用嵌套解压模式")
+		// 使用嵌套解压模式
+		err = ExtractNestedZip(zipFilePath, extractDir)
+		if err != nil {
+			return nil, fmt.Errorf("嵌套解压ZIP文件失败: %v", err)
+		}
+	} else {
+		log.Printf("🔍 检测到传统ZIP结构，使用标准解压模式")
+		// 使用传统解压模式
+		err = ExtractZip(zipFilePath, extractDir)
+		if err != nil {
+			return nil, fmt.Errorf("解压ZIP文件失败: %v", err)
+		}
 	}
 
 	log.Printf("✅ ZIP文件解压完成，解压到: %s", extractDir)
 
 	// 解析解压后的文件
 	return p.ParseFromDirectory(extractDir)
+}
+
+// detectZipStructure 检测ZIP文件结构类型
+func (p *PatentParserUtil) detectZipStructure(zipFilePath string) (bool, error) {
+	// 打开ZIP文件进行检查
+	reader, err := zip.OpenReader(zipFilePath)
+	if err != nil {
+		return false, fmt.Errorf("打开ZIP文件失败: %v", err)
+	}
+	defer reader.Close()
+
+	// 检查文件列表
+	var hasNestedZip bool
+	var hasDirectXML bool
+
+	for _, file := range reader.File {
+		fileName := file.Name
+
+		// 检查是否包含纯数字命名的ZIP文件
+		if strings.HasSuffix(strings.ToLower(fileName), ".zip") {
+			baseName := strings.TrimSuffix(fileName, ".zip")
+			if p.isNumericFileName(baseName) {
+				hasNestedZip = true
+				log.Printf("🔍 发现嵌套ZIP文件: %s", fileName)
+			}
+		}
+
+		// 检查是否包含直接的XML文件
+		if strings.HasSuffix(strings.ToLower(fileName), ".xml") {
+			hasDirectXML = true
+			log.Printf("🔍 发现直接XML文件: %s", fileName)
+		}
+	}
+
+	// 判断结构类型
+	if hasNestedZip && !hasDirectXML {
+		log.Printf("📋 判断为新版嵌套ZIP结构")
+		return true, nil
+	} else {
+		log.Printf("📋 判断为传统ZIP结构")
+		return false, nil
+	}
+}
+
+// isNumericFileName 检查文件名是否为纯数字
+func (p *PatentParserUtil) isNumericFileName(filename string) bool {
+	if len(filename) == 0 {
+		return false
+	}
+
+	for _, char := range filename {
+		if char < '0' || char > '9' {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidateDirectory 验证目录结构

@@ -253,3 +253,38 @@ FROM notification_records nr
 LEFT JOIN notification_templates nt ON nr.template_id = nt.id
 LEFT JOIN notification_rules nru ON nr.rule_id = nru.id
 ORDER BY nr.created_at DESC; 
+
+-- 添加费用提醒字段到通知书表
+ALTER TABLE patent_notices ADD COLUMN shenqingr DATETIME;
+ALTER TABLE patent_notices ADD COLUMN fee_reminder_date DATETIME;
+ALTER TABLE patent_notices ADD COLUMN fee_reminder_type VARCHAR(50);
+
+-- 创建费用提醒规则表
+CREATE TABLE IF NOT EXISTS notice_reminder_rules (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    notice_type VARCHAR(100) NOT NULL,
+    rule_code VARCHAR(50) NOT NULL UNIQUE,
+    rule_name VARCHAR(100) NOT NULL,
+    base_months INTEGER NOT NULL DEFAULT 0,
+    base_days INTEGER NOT NULL DEFAULT 0,
+    is_active BOOLEAN DEFAULT 1,
+    priority INTEGER DEFAULT 0,
+    description TEXT,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+CREATE INDEX IF NOT EXISTS idx_notice_reminder_rules_notice_type ON notice_reminder_rules(notice_type);
+CREATE INDEX IF NOT EXISTS idx_notice_reminder_rules_rule_code ON notice_reminder_rules(rule_code);
+CREATE INDEX IF NOT EXISTS idx_notice_reminder_rules_is_active ON notice_reminder_rules(is_active);
+
+-- 插入默认费用提醒规则
+INSERT OR IGNORE INTO notice_reminder_rules (notice_type, rule_code, rule_name, base_months, base_days, description) VALUES
+('第一次审查意见通知书', 'first_review_notice', '第一次审查意见通知书提醒', 4, 15, '申请日 + 4个月 + 15天'),
+('第二次审查意见通知书', 'second_review_notice', '第二次审查意见通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('第三次审查意见通知书', 'third_review_notice', '第三次审查意见通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('第四次审查意见通知书', 'fourth_review_notice', '第四次审查意见通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('第二/三/四次审查意见通知书', 'multi_review_notice', '第二/三/四次审查意见通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('办理登记手续通知书', 'registration_notice', '办理登记手续通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('缴费通知书', 'payment_notice', '缴费通知书提醒', 2, 15, '申请日 + 2个月 + 15天'),
+('其他类型通知书', 'other_notice', '其他类型通知书提醒', 0, 30, '申请日 + 30天'); 

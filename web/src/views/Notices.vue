@@ -321,6 +321,7 @@ const columnSettings = ref([
   { prop: 'invention_title', label: '发明名称', visible: true, fixed: false, minWidth: 200, hasWidth: false },
   { prop: 'issue_date', label: '发文日期', visible: true, fixed: false, width: 120, hasWidth: true },
   { prop: 'reply_date', label: '答复日期', visible: true, fixed: false, width: 120, hasWidth: true },
+  { prop: 'fee_reminder_date', label: '费用提醒时间', visible: true, fixed: false, width: 150, hasWidth: true },
   { prop: 'status', label: '状态', visible: true, fixed: false, width: 100, hasWidth: true },
   { prop: 'created_at', label: '创建时间', visible: false, fixed: false, width: 150, hasWidth: true },
   { prop: 'updated_at', label: '更新时间', visible: false, fixed: false, width: 150, hasWidth: true },
@@ -360,7 +361,7 @@ const visibleColumns = computed(() => {
       if (col.prop === 'notice_type') {
         column.type = 'tag'
         column.tagType = 'info'
-      } else if (col.prop === 'issue_date' || col.prop === 'reply_date') {
+      } else if (col.prop === 'issue_date' || col.prop === 'reply_date' || col.prop === 'fee_reminder_date') {
         column.type = 'date'
         column.formatter = (value) => formatDate(value)
       } else if (col.prop === 'status') {

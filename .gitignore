@@ -9,7 +9,7 @@ uploads/
 output/
 tests/scripts/scripts/
 web/node_modules
-
+web/dist
 # Go工作空间文件
 go.work
 

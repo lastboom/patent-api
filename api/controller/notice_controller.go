@@ -2,6 +2,7 @@ package controller
 
 import (
 	"bytes"
+	"encoding/json"
 	"fmt"
 	"image/jpeg"
 	"image/png"
@@ -347,6 +348,123 @@ func (c *NoticeController) DeleteNotice(w http.ResponseWriter, r *http.Request) 
 	c.HandleSuccessWithMessage(w, "删除成功", nil)
 }
 
+// BatchUpdateStatus 批量更新通知书状态
+func (c *NoticeController) BatchUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	// 解析请求参数
+	var req struct {
+		IDs    []uint `json:"ids"`
+		Status string `json:"status"`
+		Remark string `json:"remark"`
+	}
+
+	if err := c.ParseJSON(r, &req); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	// 验证必需参数
+	if err := c.ValidateRequired(map[string]interface{}{
+		"ids":    req.IDs,
+		"status": strings.TrimSpace(req.Status),
+	}); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	if len(req.IDs) == 0 {
+		c.HandleValidationError(w, fmt.Errorf("ID列表不能为空"))
+		return
+	}
+
+	// 调用服务层
+	if err := c.noticeService.BatchUpdateStatus(req.IDs, req.Status); err != nil {
+		c.HandleError(w, err, "批量更新状态失败")
+		return
+	}
+
+	c.HandleSuccessWithMessage(w, fmt.Sprintf("成功更新 %d 条记录的状态", len(req.IDs)), nil)
+}
+
+// BatchDeleteNotice 批量删除通知书
+func (c *NoticeController) BatchDeleteNotice(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	// 解析请求参数
+	var req struct {
+		IDs []uint `json:"ids"`
+	}
+
+	if err := c.ParseJSON(r, &req); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	// 验证必需参数
+	if err := c.ValidateRequired(map[string]interface{}{
+		"ids": req.IDs,
+	}); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	if len(req.IDs) == 0 {
+		c.HandleValidationError(w, fmt.Errorf("ID列表不能为空"))
+		return
+	}
+
+	// 调用服务层
+	if err := c.noticeService.BatchDeleteNotice(req.IDs); err != nil {
+		c.HandleError(w, err, "批量删除失败")
+		return
+	}
+
+	c.HandleSuccessWithMessage(w, fmt.Sprintf("成功删除 %d 条记录", len(req.IDs)), nil)
+}
+
+// BatchProcessNotice 批量处理通知书
+func (c *NoticeController) BatchProcessNotice(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	// 解析请求参数
+	var req struct {
+		IDs []uint `json:"ids"`
+	}
+
+	if err := c.ParseJSON(r, &req); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	// 验证必需参数
+	if err := c.ValidateRequired(map[string]interface{}{
+		"ids": req.IDs,
+	}); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	if len(req.IDs) == 0 {
+		c.HandleValidationError(w, fmt.Errorf("ID列表不能为空"))
+		return
+	}
+
+	// 调用服务层
+	if err := c.noticeService.BatchProcessNotice(req.IDs); err != nil {
+		c.HandleError(w, err, "批量处理失败")
+		return
+	}
+
+	c.HandleSuccessWithMessage(w, fmt.Sprintf("成功处理 %d 条记录", len(req.IDs)), nil)
+}
+
 // GetNoticePreview 获取通知书预览信息
 func (c *NoticeController) GetNoticePreview(w http.ResponseWriter, r *http.Request) {
 	if !c.CheckMethod(w, r, []string{"GET"}) {
@@ -395,12 +513,19 @@ func (c *NoticeController) GetNoticePreview(w http.ResponseWriter, r *http.Reque
 						"type": attachment.FUJIANLX,
 					}
 
-					// 根据文件类型分类
+					// 根据文件类型分类 - 修复文件类型检查逻辑
 					ext := strings.ToLower(attachment.FUJIANLX)
+					fileName := strings.ToLower(attachment.FUJIANMC)
+
+					// 优先使用文件扩展名判断，如果FUJIANLX字段不包含点号，则从文件名提取
+					if !strings.Contains(ext, ".") && strings.Contains(fileName, ".") {
+						ext = filepath.Ext(fileName)
+					}
+
 					switch ext {
-					case ".pdf":
+					case ".pdf", "pdf":
 						pdfFiles = append(pdfFiles, fileInfo)
-					case ".tif", ".tiff", ".jpg", ".jpeg", ".png", ".gif", ".bmp":
+					case ".tif", ".tiff", "tif", "tiff", ".jpg", ".jpeg", "jpg", "jpeg", ".png", "png", ".gif", "gif", ".bmp", "bmp":
 						imageFiles = append(imageFiles, fileInfo)
 					default:
 						otherFiles = append(otherFiles, fileInfo)
@@ -692,4 +817,147 @@ func (c *NoticeController) GetFilePreview(w http.ResponseWriter, r *http.Request
 	}
 
 	c.HandleSuccess(w, result)
+}
+
+// GetNoticesWithFeeReminders 获取有费用提醒的通知书列表
+func (c *NoticeController) GetNoticesWithFeeReminders(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	query := &dao.NoticeListQuery{
+		Page:     1,
+		PageSize: 20,
+	}
+
+	// 解析查询参数
+	if pageStr := r.URL.Query().Get("page"); pageStr != "" {
+		if page, err := strconv.Atoi(pageStr); err == nil && page > 0 {
+			query.Page = page
+		}
+	}
+
+	if pageSizeStr := r.URL.Query().Get("page_size"); pageSizeStr != "" {
+		if pageSize, err := strconv.Atoi(pageSizeStr); err == nil && pageSize > 0 {
+			query.PageSize = pageSize
+		}
+	}
+
+	query.Keyword = r.URL.Query().Get("keyword")
+	query.ShenqingBH = r.URL.Query().Get("shenqingbh")
+	query.Tongzhismc = r.URL.Query().Get("tongzhismc")
+
+	// 解析日期参数
+	if startDateStr := r.URL.Query().Get("start_date"); startDateStr != "" {
+		if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
+			query.StartDate = &startDate
+		}
+	}
+
+	if endDateStr := r.URL.Query().Get("end_date"); endDateStr != "" {
+		if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
+			query.EndDate = &endDate
+		}
+	}
+
+	result, err := c.noticeService.GetNoticesWithFeeReminders(query)
+	if err != nil {
+		c.HandleError(w, err, "获取带费用提醒的通知书列表失败")
+		return
+	}
+
+	c.HandleSuccess(w, result)
+}
+
+// GetUpcomingFeeReminders 获取即将到期的费用提醒
+func (c *NoticeController) GetUpcomingFeeReminders(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	days := 7 // 默认7天
+	if daysStr := r.URL.Query().Get("days"); daysStr != "" {
+		if d, err := strconv.Atoi(daysStr); err == nil && d > 0 {
+			days = d
+		}
+	}
+
+	result, err := c.noticeService.GetUpcomingFeeReminders(days)
+	if err != nil {
+		c.HandleError(w, err, "获取即将到期的费用提醒失败")
+		return
+	}
+
+	c.HandleSuccess(w, result)
+}
+
+// UpdateFeeReminderInfo 更新费用提醒信息
+func (c *NoticeController) UpdateFeeReminderInfo(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	var req struct {
+		NoticeID     uint   `json:"notice_id"`
+		ReminderDate string `json:"reminder_date"`
+		ReminderType string `json:"reminder_type"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	if req.NoticeID == 0 {
+		c.HandleValidationError(w, fmt.Errorf("通知书ID不能为空"))
+		return
+	}
+
+	var reminderDate *time.Time
+	if req.ReminderDate != "" {
+		if parsedDate, err := time.Parse("2006-01-02", req.ReminderDate); err == nil {
+			reminderDate = &parsedDate
+		} else {
+			c.HandleValidationError(w, fmt.Errorf("日期格式错误: %v", err))
+			return
+		}
+	}
+
+	err := c.noticeService.UpdateFeeReminderInfo(req.NoticeID, reminderDate, req.ReminderType)
+	if err != nil {
+		c.HandleError(w, err, "更新费用提醒信息失败")
+		return
+	}
+
+	c.HandleSuccess(w, nil)
+}
+
+// GetFeeReminderStats 获取费用提醒统计信息
+func (c *NoticeController) GetFeeReminderStats(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	result, err := c.noticeService.GetFeeReminderStats()
+	if err != nil {
+		c.HandleError(w, err, "获取费用提醒统计信息失败")
+		return
+	}
+
+	c.HandleSuccess(w, result)
+}
+
+// BatchUpdateFeeReminders 批量更新费用提醒信息
+func (c *NoticeController) BatchUpdateFeeReminders(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	err := c.noticeService.BatchUpdateFeeReminders()
+	if err != nil {
+		c.HandleError(w, err, "批量更新费用提醒信息失败")
+		return
+	}
+
+	c.HandleSuccess(w, map[string]string{"message": "批量更新费用提醒信息成功"})
 }

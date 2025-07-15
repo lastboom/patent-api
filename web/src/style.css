@@ -1,14 +1,17 @@
+/* Monaco字体声明 - 系统字体，无需导入 */
+/* Monaco字体在macOS系统中已存在，在其他系统中使用fallback字体 */
+
 /* 全局样式重置 */
 * {
   margin: 0;
   padding: 0;
   box-sizing: border-box;
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
 }
 
 html, body {
   height: 100%;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 
-               'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace;
   font-size: 14px;
   line-height: 1.6;
   color: #2c3e50;
@@ -19,6 +22,94 @@ html, body {
 
 #app {
   height: 100%;
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+/* 全局元素字体设置 */
+h1, h2, h3, h4, h5, h6, p, span, div, button, input, select, textarea, label, a, li, ul, ol, table, th, td, tr {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+/* Element Plus 组件字体设置 */
+.el-button,
+.el-input,
+.el-input__inner,
+.el-textarea__inner,
+.el-select,
+.el-select-dropdown,
+.el-table,
+.el-table__header-wrapper,
+.el-table__body-wrapper,
+.el-pagination,
+.el-card,
+.el-card__header,
+.el-card__body,
+.el-form,
+.el-form-item,
+.el-form-item__label,
+.el-form-item__content,
+.el-dialog,
+.el-dialog__header,
+.el-dialog__title,
+.el-dialog__body,
+.el-message,
+.el-notification,
+.el-dropdown,
+.el-dropdown-menu,
+.el-popover,
+.el-tooltip,
+.el-tag,
+.el-badge,
+.el-loading-text,
+.el-menu,
+.el-menu-item,
+.el-submenu__title,
+.el-date-editor,
+.el-picker-panel,
+.el-time-picker,
+.el-cascader,
+.el-transfer,
+.el-tree,
+.el-upload,
+.el-progress,
+.el-slider,
+.el-rate,
+.el-switch,
+.el-checkbox,
+.el-radio,
+.el-autocomplete,
+.el-color-picker,
+.el-tabs,
+.el-tab-pane,
+.el-collapse,
+.el-collapse-item,
+.el-timeline,
+.el-steps,
+.el-step,
+.el-backtop,
+.el-page-header,
+.el-breadcrumb,
+.el-breadcrumb-item,
+.el-drawer,
+.el-drawer__header,
+.el-drawer__title,
+.el-drawer__body,
+.el-avatar,
+.el-empty,
+.el-descriptions,
+.el-descriptions-item,
+.el-result,
+.el-skeleton,
+.el-skeleton-item,
+.el-statistic,
+.el-divider,
+.el-image,
+.el-calendar,
+.el-alert,
+.el-loading-mask,
+.el-message-box,
+.el-popconfirm {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
 }
 
 /* ========== macOS风格通用样式 ========== */
@@ -28,7 +119,7 @@ html, body {
   padding: 20px;
   background: #f8f9fa;
   min-height: 100vh;
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', sans-serif;
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace;
 }
 
 /* macOS风格的卡片 */

@@ -194,8 +194,8 @@
              display: (isDockVisible && !isTemporaryHidden) ? 'flex' : 'none'
            }"
            @mousedown="handleDockMouseDown"
-           @mouseenter="isHoveringDock = true; isDockVisible = true; stopAutoHideTimer()"
-           @mouseleave="isHoveringDock = false; startAutoHideTimer()"
+           @mouseenter="handleDockMouseEnter"
+           @mouseleave="handleDockMouseLeave"
            @dblclick="handleDockDoubleClick"
            @contextmenu="handleDockRightClick">
         <div class="dock-item" @click.stop="handleDockItemClick($event, '/dashboard')" :class="{ active: route.path === '/dashboard' }">
@@ -246,13 +246,11 @@
     </div>
 
     <!-- Dock感应区域 - 只监测Dock大小的区域 -->
-    <div class="dock-trigger-zone" v-if="currentView && !isDockCollapsed" @mouseenter="showDock" @mouseleave="hideDock"></div>
+    <div class="dock-trigger-zone" v-if="currentView && !isDockCollapsed" @mouseenter="debouncedShowDock" @mouseleave="debouncedHideDock"></div>
   </div>
 </template>
 
 <script setup>
-console.log('=== Layout.vue 组件开始加载 ===')
-
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -267,9 +265,6 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-
-console.log('=== Layout.vue 初始路由:', route.path, route.fullPath)
-
 // 响应式数据
 const isMenuVisible = ref(true)
 const isDockVisible = ref(true)
@@ -286,6 +281,19 @@ const showBubbleTooltip = ref(false) // 是否显示气泡提示
 const isTemporaryHidden = ref(false) // 是否临时隐藏dock
 const autoHideTimer = ref(null) // 自动隐藏定时器
 
+// 防抖函数
+const debounce = (func, wait) => {
+  let timeout
+  return function executedFunction(...args) {
+    const later = () => {
+      clearTimeout(timeout)
+      func(...args)
+    }
+    clearTimeout(timeout)
+    timeout = setTimeout(later, wait)
+  }
+}
+
 // 计算属性
 const currentView = computed(() => {
   return route.path !== '/' && route.path !== ''
@@ -293,13 +301,8 @@ const currentView = computed(() => {
 
 // 监听路由变化
 watch(() => route.path, (newPath, oldPath) => {
-  console.log('=== Layout.vue 路由变化 ===')
-  console.log('从:', oldPath, '到:', newPath)
-  console.log('currentView计算结果:', newPath !== '/' && newPath !== '')
-  
   // 如果是从列表页跳转到详情页，强制重新渲染
   if (oldPath && newPath && oldPath !== newPath) {
-    console.log('强制重新渲染组件')
     componentKey.value += 1
   }
 }, { immediate: true })
@@ -321,24 +324,12 @@ const currentPageTitle = computed(() => {
   return titles[route.path] || '专利管理系统'
 })
 
-// 菜单显示/隐藏控制
-const showMenu = () => {
-  isMenuVisible.value = true
-}
-
-const hideMenu = () => {
-  // 延迟隐藏，避免鼠标快速移动时闪烁
-  setTimeout(() => {
-    isMenuVisible.value = false
-  }, 100)
-}
-
 // 初始化Dock位置
 const initializeDockPosition = () => {
   const windowWidth = window.innerWidth
   const windowHeight = window.innerHeight
   dockPosition.value = {
-    x: (windowWidth - 400) / 2,
+    x: (windowWidth - 700) / 2,
     y: windowHeight - 100
   }
 }
@@ -439,6 +430,20 @@ const setDefaultDockPosition = () => {
 
 // Dock显示/隐藏控制
 const showDock = () => {
+  // 防抖：如果已经在显示状态，不重复处理
+  if (isDockVisible.value && !isTemporaryHidden.value && !isDockCollapsed.value) {
+    return
+  }
+  
+  console.log('🔍 showDock 触发:', { 
+    isTemporaryHidden: isTemporaryHidden.value, 
+    isDockCollapsed: isDockCollapsed.value,
+    isDockVisible: isDockVisible.value 
+  })
+  
+  // 停止任何正在进行的隐藏定时器
+  stopAutoHideTimer()
+  
   if (isTemporaryHidden.value) {
     // 使用与气泡点击相同的方式恢复dock
     isDockCollapsed.value = false
@@ -463,17 +468,47 @@ const showDock = () => {
 }
 
 const hideDock = () => {
+  console.log('🔍 hideDock 触发:', { 
+    isTemporaryHidden: isTemporaryHidden.value, 
+    isDockCollapsed: isDockCollapsed.value,
+    isHoveringDock: isHoveringDock.value 
+  })
+  
   // 如果是临时隐藏状态，不要自动隐藏
   if (isTemporaryHidden.value) return
   
   // 如果dock已经收缩为气泡，不要隐藏气泡
   if (isDockCollapsed.value) return
   
+  // 如果鼠标仍在 Dock 上，不要隐藏
+  if (isHoveringDock.value) return
+  
   // 延迟隐藏，避免鼠标快速移动时闪烁
   setTimeout(() => {
-    if (!isTemporaryHidden.value && !isDockCollapsed.value) {
+    // 再次检查状态，确保不会误隐藏
+    if (!isTemporaryHidden.value && !isDockCollapsed.value && !isHoveringDock.value) {
       isDockVisible.value = false
       isHoveringDock.value = false
+    }
+  }, 200) // 增加延迟时间到200ms
+}
+
+// 优化的 Dock 鼠标事件处理
+const handleDockMouseEnter = () => {
+  console.log('🖱️ Dock 鼠标进入')
+  isHoveringDock.value = true
+  isDockVisible.value = true
+  stopAutoHideTimer()
+}
+
+const handleDockMouseLeave = () => {
+  console.log('🖱️ Dock 鼠标离开')
+  isHoveringDock.value = false
+  
+  // 延迟启动隐藏定时器，避免快速切换
+  setTimeout(() => {
+    if (!isHoveringDock.value && !isTemporaryHidden.value && !isDockCollapsed.value) {
+      startAutoHideTimer()
     }
   }, 100)
 }
@@ -879,13 +914,139 @@ const stopAutoHideTimer = () => {
     autoHideTimer.value = null
   }
 }
+
+// 防抖的显示和隐藏函数 - 需要在 showDock 和 hideDock 函数定义之后
+const debouncedShowDock = debounce(showDock, 50)
+const debouncedHideDock = debounce(hideDock, 150)
 </script>
 
 <style scoped>
+/* 全局字体设置 */
+:global(*) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(body) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-button) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-table) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-form-item__label) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-input__inner) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-select) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+  min-width: 200px !important;
+}
+
+:global(.el-select .el-input) {
+  min-width: 200px !important;
+}
+
+:global(.el-select .el-input__inner) {
+  min-width: 200px !important;
+}
+
+:global(.el-select-dropdown) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+  min-width: 200px !important;
+}
+
+:global(.el-select-dropdown__item) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-option) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.wide-select) {
+  min-width: 250px !important;
+}
+
+:global(.wide-select .el-input) {
+  min-width: 250px !important;
+}
+
+:global(.wide-select .el-input__inner) {
+  min-width: 250px !important;
+}
+
+:global(.el-pagination) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-message-box) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-message) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(.el-card) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(input) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(select) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(textarea) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(label) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(p) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(span) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(div) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(th) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(td) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
+:global(table) {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
 .layout-container {
   height: 100vh;
   background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  font-family: 'PingFang SC', 'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace;
   position: relative;
   overflow: hidden;
 }
@@ -1151,13 +1312,15 @@ const stopAutoHideTimer = () => {
 /* Dock感应区域 - 只监测Dock大小的区域 */
 .dock-trigger-zone {
   position: fixed;
-  bottom: 15px;
+  bottom: 0px;  /* 改为贴底 */
   left: 50%;
   transform: translateX(-50%);
   width: 400px;
-  height: 80px;
-  z-index: 1000;
+  height: 30px;  /* 减小高度，避免与 Dock 重叠 */
+  z-index: 999;  /* 降低 z-index，确保在 Dock 下方 */
   pointer-events: all;
+  /* 调试用：可以临时添加背景色查看位置 */
+  /* background: rgba(255, 0, 0, 0.1); */
 }
 
 .dock-item {

@@ -4,6 +4,7 @@
     :header-icon="headerIcon"
     :show-stats="showStats"
     :show-search="showSearch"
+    :stat-cards="stats"
   >
     <!-- 横幅区域 -->
     <template #banner>
@@ -98,6 +99,10 @@ const props = defineProps({
   showSearch: {
     type: Boolean,
     default: true
+  },
+  stats: {
+    type: Array,
+    default: () => []
   },
   apiService: {
     type: Object,

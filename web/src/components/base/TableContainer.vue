@@ -55,7 +55,7 @@ const props = defineProps({
   },
   maxHeight: {
     type: [String, Number],
-    default: 600
+    default: 'calc(100vh - 280px)' // 减少偏移量，给表格更多空间
   },
   showPagination: {
     type: Boolean,
@@ -159,4 +159,116 @@ defineExpose({
   clearSort,
   doLayout
 })
-</script> 
+</script>
+
+<style scoped>
+.macos-table-container {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.macos-table {
+  flex: 1;
+  overflow: auto;
+}
+
+.macos-table :deep(.el-table__body-wrapper) {
+  overflow-y: auto;
+  overflow-x: auto;
+}
+
+.macos-table :deep(.el-table__header-wrapper) {
+  background: #f8f9fa;
+}
+
+.macos-table :deep(.el-table__header) {
+  background: #f8f9fa;
+  font-weight: 600;
+}
+
+.macos-table :deep(.el-table__row) {
+  transition: background-color 0.2s ease;
+}
+
+.macos-table :deep(.el-table__row:hover) {
+  background: #f8f9fa !important;
+}
+
+.macos-pagination {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 16px; /* 减少分页器内边距 */
+  background: #f8f9fa;
+  border-top: 1px solid #e5e7eb;
+  flex-shrink: 0;
+  margin-top: auto; /* 确保分页器贴底 */
+  min-height: 44px; /* 设置最小高度 */
+}
+
+.pagination-info {
+  color: #6b7280;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.pagination-info span {
+  margin-right: 8px;
+}
+
+/* 滚动条样式 */
+.macos-table :deep(.el-table__body-wrapper::-webkit-scrollbar) {
+  width: 8px;
+  height: 8px;
+}
+
+.macos-table :deep(.el-table__body-wrapper::-webkit-scrollbar-track) {
+  background: rgba(0, 0, 0, 0.1);
+  border-radius: 4px;
+}
+
+.macos-table :deep(.el-table__body-wrapper::-webkit-scrollbar-thumb) {
+  background: linear-gradient(180deg, #bdc3c7, #95a5a6);
+  border-radius: 4px;
+}
+
+.macos-table :deep(.el-table__body-wrapper::-webkit-scrollbar-thumb:hover) {
+  background: linear-gradient(180deg, #95a5a6, #7f8c8d);
+}
+
+/* 确保分页组件样式 */
+.macos-pagination :deep(.el-pagination) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.macos-pagination :deep(.el-pagination__total) {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.macos-pagination :deep(.el-pagination__sizes) {
+  margin-left: 0;
+  margin-right: 8px;
+}
+
+.macos-pagination :deep(.el-pagination__jump) {
+  color: #6b7280;
+  font-size: 14px;
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .macos-pagination {
+    flex-direction: column;
+    gap: 12px;
+    padding: 12px 16px;
+  }
+  
+  .pagination-info {
+    order: 2;
+  }
+}
+</style> 

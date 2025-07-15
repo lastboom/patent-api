@@ -3,40 +3,36 @@
     <!-- 统计卡片 -->
     <el-row :gutter="20" style="margin-bottom: 24px;">
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><UserFilled /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.totalAgents || 0) }}</div>
-          <div class="macos-stat-label">代理人总数</div>
-        </div>
+        <StatCard
+          :icon="UserFilled"
+          :value="stats.totalAgents || 0"
+          label="代理人总数"
+          type="default"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Check /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.activeAgents || 0) }}</div>
-          <div class="macos-stat-label">活跃代理人</div>
-        </div>
+        <StatCard
+          :icon="Check"
+          :value="stats.activeAgents || 0"
+          label="活跃代理人"
+          type="success"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Medal /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.seniorAgents || 0) }}</div>
-          <div class="macos-stat-label">高级代理人</div>
-        </div>
+        <StatCard
+          :icon="Medal"
+          :value="stats.seniorAgents || 0"
+          label="高级代理人"
+          type="warning"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Plus /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.newAgents || 0) }}</div>
-          <div class="macos-stat-label">本月新增</div>
-        </div>
+        <StatCard
+          :icon="Plus"
+          :value="stats.newAgents || 0"
+          label="本月新增"
+          type="info"
+        />
       </el-col>
     </el-row>
 
@@ -46,13 +42,13 @@
         <el-icon><UserFilled /></el-icon>
         代理人管理
         <div style="margin-left: auto; display: flex; gap: 12px;">
-          <el-button type="primary" class="macos-button" @click="showAddDialog" :icon="Plus">
+          <el-button type="primary" class="macos-button" @click="showAddDialog" :icon="Plus" size="small">
             新增代理人
           </el-button>
-          <el-button class="macos-button" @click="refreshData" :icon="Refresh">
+          <el-button class="macos-button" @click="refreshData" :icon="Refresh" size="small">
             刷新
           </el-button>
-          <el-button class="macos-button" @click="exportData" :icon="Download">
+          <el-button class="macos-button" @click="exportData" :icon="Download" size="small">
             导出
           </el-button>
         </div>
@@ -203,6 +199,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { agentApi } from '@/services/api'
+import StatCard from '@/components/base/StatCard.vue'
 import { 
   formatDate, 
   formatNumber, 

@@ -1,7 +1,6 @@
 <template>
   <ListPageTemplate
     title="费用记录管理"
-    :stats="statCards"
     :search-config="searchConfig"
     :table-config="tableConfig"
     :actions="actions"
@@ -15,12 +14,40 @@
     @view-detail="handleViewDetail"
     @custom-action="handleCustomAction"
   >
+    <!-- 统计卡片 -->
+    <template #stats>
+      <StatCard
+        :icon="List"
+        :value="stats.totalRecords || 0"
+        label="费用记录总数"
+        type="default"
+      />
+      <StatCard
+        :icon="Money"
+        :value="stats.paidRecords || 0"
+        label="已缴费记录"
+        type="success"
+      />
+      <StatCard
+        :icon="Warning"
+        :value="stats.unpaidRecords || 0"
+        label="未缴费记录"
+        type="warning"
+      />
+      <StatCard
+        :icon="Clock"
+        :value="stats.overdueRecords || 0"
+        label="逾期记录"
+        type="danger"
+      />
+    </template>
+
     <!-- 自定义操作按钮 -->
     <template #extra-actions>
-      <el-button @click="exportData" :icon="Download">
+      <el-button @click="exportData" :icon="Download" size="small">
         导出数据
       </el-button>
-      <el-button @click="importData" :icon="Upload">
+      <el-button @click="importData" :icon="Upload" size="small">
         导入数据
       </el-button>
     </template>
@@ -32,6 +59,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ListPageTemplate } from '@/components'
+import StatCard from '@/components/base/StatCard.vue'
 import { useTable } from '@/composables/useTable'
 import { useCRUD } from '@/composables/useCRUD'
 import { feeRecordApi } from '@/services/api'

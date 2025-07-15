@@ -4,7 +4,24 @@
     
     <!-- 统计卡片区域 -->
     <div v-if="showStats" class="macos-stats-grid">
-      <slot name="stats" />
+      <!-- 如果有统计卡片配置，自动渲染StatCard组件 -->
+      <template v-if="statCards && statCards.length > 0">
+        <el-row :gutter="20">
+          <el-col v-for="card in statCards" :key="card.title" :xs="24" :sm="12" :md="8" :lg="6">
+            <StatCard
+              :icon="card.icon"
+              :value="card.value"
+              :label="card.title"
+              :type="card.color || 'default'"
+              :show-trend="card.showTrend"
+              :trend-type="card.trendType"
+              :trend-value="card.trendValue"
+            />
+          </el-col>
+        </el-row>
+      </template>
+      <!-- 如果没有配置，使用slot -->
+      <slot v-else name="stats" />
     </div>
     
     <!-- 主要内容区域 -->
@@ -37,6 +54,8 @@
 </template>
 
 <script setup>
+import StatCard from './StatCard.vue'
+
 defineProps({
   title: {
     type: String,
@@ -53,13 +72,17 @@ defineProps({
   showSearch: {
     type: Boolean,
     default: true
+  },
+  statCards: {
+    type: Array,
+    default: () => []
   }
 })
 </script>
 
 <style scoped>
 .macos-page {
-  padding: 20px;
+  padding: 4px; /* 大幅减少页面外边距 */
   background: #f5f7fa;
   min-height: 100vh;
 }
@@ -67,20 +90,93 @@ defineProps({
 .macos-stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 20px;
-  margin-bottom: 24px;
+  gap: 30px; /* 减少统计卡片间距 */
+  margin-top: 28px; /* 移除统计栏上边距 */
+  margin-bottom: 8px; /* 进一步减少统计栏底部间距 */
 }
 
 /* 响应式布局 */
 @media (max-width: 1200px) {
   .macos-stats-grid {
     grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+    margin-top: 0px;
+    margin-bottom: 4px;
+  }
+  
+  /* 更新全局StatCard响应式样式 */
+  :deep(.macos-stat-card) {
+    min-height: 40px;
+    padding: 8px 10px;
+  }
+  
+  :deep(.macos-stat-icon) {
+    width: 32px;
+    height: 32px;
+    font-size: 16px;
+  }
+  
+  :deep(.macos-stat-number) {
+    font-size: 20px;
+  }
+  
+  :deep(.macos-stat-label) {
+    font-size: 11px;
   }
 }
 
 @media (max-width: 768px) {
   .macos-stats-grid {
     grid-template-columns: 1fr;
+    gap: 6px;
+    margin-top: 0px;
+    margin-bottom: 4px;
+  }
+  
+  /* 更新全局StatCard响应式样式 */
+  :deep(.macos-stat-card) {
+    min-height: 40px;
+    padding: 8px 10px;
+    gap: 6px;
+  }
+  
+  :deep(.macos-stat-icon) {
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    border-radius: 6px;
+  }
+  
+  :deep(.macos-stat-number) {
+    font-size: 18px;
+  }
+  
+  :deep(.macos-stat-label) {
+    font-size: 10px;
+  }
+}
+
+@media (max-width: 480px) {
+  /* 更新全局StatCard小屏幕样式 */
+  :deep(.macos-stat-card) {
+    min-height: 36px;
+    padding: 6px 8px;
+    gap: 4px;
+  }
+  
+  :deep(.macos-stat-icon) {
+    width: 24px;
+    height: 24px;
+    font-size: 12px;
+    border-radius: 4px;
+  }
+  
+  :deep(.macos-stat-number) {
+    font-size: 16px;
+  }
+  
+  :deep(.macos-stat-label) {
+    font-size: 9px;
   }
 }
 
@@ -97,33 +193,77 @@ defineProps({
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 16px;
-  padding: 20px 24px;
+  gap: 12px;
+  padding: 3px 12px; /* 进一步减少头部内边距 */
   background: #f8f9fa;
   color: #333;
   font-weight: 600;
-  font-size: 18px;
+  font-size: 15px;
   border-bottom: 1px solid #e5e7eb;
+  min-height: 28px; /* 大幅减少最小高度 */
 }
 
 .macos-card-header .el-icon {
-  margin-right: 8px;
-  font-size: 20px;
+  margin-right: 6px;
+  font-size: 16px;
 }
 
 .macos-actions {
   display: flex;
-  gap: 12px;
+  gap: 4px; /* 进一步减少按钮间距 */
   margin-left: auto;
+  align-items: center;
 }
 
 .macos-search-section {
-  padding: 24px;
+  padding: 1px 6px; /* 大幅减少搜索区域内边距 */
   background: #f8f9fa;
   border-bottom: 1px solid #e5e7eb;
 }
 
 .macos-card-body {
-  padding: 24px;
+  padding: 8px 16px; /* 大幅减少卡片内容区域内边距 */
+}
+
+/* 全局 StatCard 样式优化 */
+:deep(.macos-stat-card) {
+  min-height: 44px; /* 更新为更紧凑的高度 */
+  padding: 8px 12px; /* 更新内边距 */
+  border-radius: 10px; /* 更新圆角 */
+  gap: 6px; /* 更新内部间距 */
+}
+
+:deep(.macos-stat-icon) {
+  width: 32px; /* 更新图标尺寸 */
+  height: 32px;
+  font-size: 16px; /* 更新图标字体大小 */
+  border-radius: 8px; /* 更新图标圆角 */
+}
+
+:deep(.macos-stat-content) {
+  gap: 2px; /* 更新内容间距 */
+}
+
+:deep(.macos-stat-number) {
+  font-size: 20px; /* 更新数字字体大小 */
+  line-height: 1.0;
+  white-space: nowrap;
+}
+
+:deep(.macos-stat-label) {
+  font-size: 11px; /* 更新标签字体大小 */
+  line-height: 1.1;
+  white-space: nowrap;
+}
+
+/* 全局按钮样式优化 */
+:deep(.el-button--small) {
+  height: 28px; /* 小按钮高度 */
+  padding: 0 8px; /* 小按钮内边距 */
+  font-size: 12px; /* 小按钮字体 */
+}
+
+:deep(.macos-actions .el-button) {
+  margin-left: 0; /* 移除默认按钮间距 */
 }
 </style> 

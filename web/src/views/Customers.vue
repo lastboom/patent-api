@@ -3,40 +3,36 @@
     <!-- 统计卡片 -->
     <el-row :gutter="20" style="margin-bottom: 24px;">
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><User /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.totalCustomers || 0) }}</div>
-          <div class="macos-stat-label">客户总数</div>
-        </div>
+        <StatCard
+          :icon="User"
+          :value="stats.totalCustomers || 0"
+          label="客户总数"
+          type="default"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Check /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.activeCustomers || 0) }}</div>
-          <div class="macos-stat-label">活跃客户</div>
-        </div>
+        <StatCard
+          :icon="Check"
+          :value="stats.activeCustomers || 0"
+          label="活跃客户"
+          type="success"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Warning /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.inactiveCustomers || 0) }}</div>
-          <div class="macos-stat-label">非活跃客户</div>
-        </div>
+        <StatCard
+          :icon="Warning"
+          :value="stats.inactiveCustomers || 0"
+          label="非活跃客户"
+          type="warning"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="8" :lg="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Plus /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ formatNumber(stats.newCustomers || 0) }}</div>
-          <div class="macos-stat-label">本月新增</div>
-        </div>
+        <StatCard
+          :icon="Plus"
+          :value="stats.newCustomers || 0"
+          label="本月新增"
+          type="info"
+        />
       </el-col>
     </el-row>
 
@@ -46,13 +42,13 @@
         <el-icon><User /></el-icon>
         客户管理
         <div style="margin-left: auto; display: flex; gap: 12px;">
-          <el-button type="primary" class="macos-button" @click="showAddDialog" :icon="Plus">
+          <el-button type="primary" class="macos-button" @click="showAddDialog" :icon="Plus" size="small">
             新增客户
           </el-button>
-          <el-button class="macos-button" @click="refreshData" :icon="Refresh">
+          <el-button class="macos-button" @click="refreshData" :icon="Refresh" size="small">
             刷新
           </el-button>
-          <el-button class="macos-button" @click="exportData" :icon="Download">
+          <el-button class="macos-button" @click="exportData" :icon="Download" size="small">
             导出
           </el-button>
         </div>
@@ -260,6 +256,7 @@
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
 import { customerApi } from '@/services/api'
+import StatCard from '@/components/base/StatCard.vue'
 import { 
   formatDate, 
   formatNumber, 

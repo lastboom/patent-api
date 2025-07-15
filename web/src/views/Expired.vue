@@ -13,7 +13,6 @@
 
     <ListPageTemplate
       title="即将到期通知书"
-      :stats="statCards"
       :search-config="searchConfig"
       :table-config="tableConfig"
       :actions="actions"
@@ -25,12 +24,34 @@
       @delete="handleDelete"
       @custom-action="handleCustomAction"
     >
+      <!-- 统计卡片 -->
+      <template #stats>
+        <StatCard
+          :icon="Warning"
+          :value="stats.urgent || 0"
+          label="紧急到期 (≤3天)"
+          type="danger"
+        />
+        <StatCard
+          :icon="Clock"
+          :value="stats.warning || 0"
+          label="即将到期 (≤7天)"
+          type="warning"
+        />
+        <StatCard
+          :icon="Calendar"
+          :value="stats.total || 0"
+          label="总计到期"
+          type="info"
+        />
+      </template>
+
       <!-- 自定义操作按钮 -->
       <template #extra-actions>
-        <el-button @click="markAsProcessed" :icon="Check" type="success">
+        <el-button @click="markAsProcessed" :icon="Check" type="success" size="small">
           批量标记已处理
         </el-button>
-        <el-button @click="exportExpired" :icon="Download">
+        <el-button @click="exportExpired" :icon="Download" size="small">
           导出到期数据
         </el-button>
       </template>
@@ -43,6 +64,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ListPageTemplate } from '@/components'
+import StatCard from '@/components/base/StatCard.vue'
 import { useTable } from '@/composables/useTable'
 import { useCRUD } from '@/composables/useCRUD'
 import { noticeApi } from '@/services/api'

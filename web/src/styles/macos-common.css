@@ -1,5 +1,10 @@
 /* macOS风格公共样式 */
 
+/* 全局字体设置 */
+* {
+  font-family: 'Monaco', 'Menlo', 'Consolas', 'DejaVu Sans Mono', 'Courier New', monospace !important;
+}
+
 /* 页面容器 */
 .macos-page {
   padding: 20px;
@@ -683,7 +688,7 @@
   backdrop-filter: blur(10px);
   border-radius: 12px;
   padding: 16px 20px;
-  margin-bottom: 16px;
+  margin-bottom: 1px;
   border: 1px solid rgba(255, 255, 255, 0.2);
 }
 

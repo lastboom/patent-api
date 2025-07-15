@@ -9,6 +9,7 @@ import App from './App.vue'
 import router from './router'
 
 // 引入公共样式
+import './style.css'
 import './styles/macos-common.css'
 
 const app = createApp(App)

@@ -1,7 +1,6 @@
 <template>
   <ListPageTemplate
     title="缴费计划管理"
-    :stats="statCards"
     :search-config="searchConfig"
     :table-config="tableConfig"
     :actions="actions"
@@ -15,12 +14,40 @@
     @view-detail="handleViewDetail"
     @custom-action="handleCustomAction"
   >
+    <!-- 统计卡片 -->
+    <template #stats>
+      <StatCard
+        :icon="Calendar"
+        :value="stats.totalSchedules || 0"
+        label="缴费计划总数"
+        type="default"
+      />
+      <StatCard
+        :icon="Check"
+        :value="stats.completedSchedules || 0"
+        label="已完成计划"
+        type="success"
+      />
+      <StatCard
+        :icon="Clock"
+        :value="stats.pendingSchedules || 0"
+        label="待执行计划"
+        type="warning"
+      />
+      <StatCard
+        :icon="Warning"
+        :value="stats.upcomingSchedules || 0"
+        label="即将到期"
+        type="danger"
+      />
+    </template>
+
     <!-- 自定义操作按钮 -->
     <template #extra-actions>
-      <el-button @click="generateSchedules" :icon="Setting">
+      <el-button @click="generateSchedules" :icon="Setting" size="small">
         自动生成计划
       </el-button>
-      <el-button @click="exportSchedules" :icon="Download">
+      <el-button @click="exportSchedules" :icon="Download" size="small">
         导出计划
       </el-button>
     </template>
@@ -32,6 +59,7 @@ import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { ListPageTemplate } from '@/components'
+import StatCard from '@/components/base/StatCard.vue'
 import { useTable } from '@/composables/useTable'
 import { useCRUD } from '@/composables/useCRUD'
 import { feeScheduleApi } from '@/services/api'

@@ -45,25 +45,25 @@
 
     <!-- 自定义操作按钮 -->
     <template #extra-actions>
-      <el-button @click="handleColumnSettings" :icon="Setting">
+      <el-button @click="handleColumnSettings" :icon="Setting" size="small">
         字段设置
       </el-button>
-      <el-button @click="handleBatchStatusUpdate" :icon="Edit" type="warning" :disabled="selectedRows.length === 0">
+      <el-button @click="handleBatchStatusUpdate" :icon="Edit" type="warning" size="small" :disabled="selectedRows.length === 0">
         批量修改状态
       </el-button>
-      <el-button @click="handlePDFPreview" :icon="View">
+      <el-button @click="handlePDFPreview" :icon="View" size="small">
         PDF预览
       </el-button>
-      <el-button @click="handleBatchProcess" :icon="Setting">
+      <el-button @click="handleBatchProcess" :icon="Setting" size="small">
         批量处理
       </el-button>
     </template>
 
     <!-- 表单字段 -->
     <template #form="{ formData }">
-      <el-form-item label="通知书编号" prop="notice_number">
-        <el-input v-model="formData.notice_number" placeholder="请输入通知书编号" />
-      </el-form-item>
+<!--      <el-form-item label="通知书编号" prop="notice_number">-->
+<!--        <el-input v-model="formData.notice_number" placeholder="请输入通知书编号" />-->
+<!--      </el-form-item>-->
       <el-form-item label="申请编号" prop="application_number">
         <el-input v-model="formData.application_number" placeholder="请输入申请编号" />
       </el-form-item>
@@ -315,7 +315,7 @@ const pdfCarouselHeight = ref('600px')
 // 字段设置相关
 const columnSettingsVisible = ref(false)
 const columnSettings = ref([
-  { prop: 'notice_number', label: '通知书编号', visible: true, fixed: true, width: 150, hasWidth: true },
+  // { prop: 'notice_number', label: '通知书编号', visible: true, fixed: true, width: 150, hasWidth: true },
   { prop: 'application_number', label: '申请编号', visible: true, fixed: false, width: 150, hasWidth: true },
   { prop: 'notice_type', label: '通知书类型', visible: true, fixed: false, width: 180, hasWidth: true },
   { prop: 'invention_title', label: '发明名称', visible: true, fixed: false, minWidth: 200, hasWidth: false },
@@ -889,8 +889,6 @@ onMounted(() => {
 :deep(.macos-search-section) {
   background: #f8f9fa;
   border-radius: 8px;
-  padding: 20px;
-  margin-bottom: 20px;
 }
 
 :deep(.macos-search-section .el-form-item) {

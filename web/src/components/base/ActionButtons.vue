@@ -28,7 +28,7 @@ const props = defineProps({
   },
   size: {
     type: String,
-    default: 'default'
+    default: 'small'
   },
   vertical: {
     type: Boolean,
@@ -47,6 +47,14 @@ const handleAction = (action) => {
 </script>
 
 <style scoped>
+.macos-actions {
+  display: flex;
+  gap: 8px; /* 减少按钮间距 */
+  align-items: center;
+  flex-wrap: wrap;
+  min-height: 32px; /* 设置最小高度 */
+}
+
 .macos-actions.vertical {
   flex-direction: column;
   align-items: stretch;
@@ -59,5 +67,30 @@ const handleAction = (action) => {
 
 .macos-actions.vertical .macos-button:last-child {
   margin-bottom: 0;
+}
+
+.macos-button {
+  height: 32px; /* 设置按钮高度 */
+  padding: 0 12px; /* 减少按钮内边距 */
+  font-size: 14px;
+  border-radius: 6px;
+  transition: all 0.2s ease;
+}
+
+.macos-button:not(:last-child) {
+  margin-right: 0; /* 移除右边距，使用gap代替 */
+}
+
+/* 响应式设计 */
+@media (max-width: 768px) {
+  .macos-actions {
+    gap: 6px;
+  }
+  
+  .macos-button {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 13px;
+  }
 }
 </style> 

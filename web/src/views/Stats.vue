@@ -3,40 +3,36 @@
     <!-- 统计概览 -->
     <el-row :gutter="24" style="margin-bottom: 24px;">
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Document /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ stats.totalNotices || 0 }}</div>
-          <div class="macos-stat-label">总通知书数</div>
-        </div>
+        <StatCard
+          :icon="Document"
+          :value="stats.totalNotices || 0"
+          label="总通知书数"
+          type="default"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Paperclip /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ stats.totalAttachments || 0 }}</div>
-          <div class="macos-stat-label">总附件数</div>
-        </div>
+        <StatCard
+          :icon="Paperclip"
+          :value="stats.totalAttachments || 0"
+          label="总附件数"
+          type="info"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Check /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ stats.processedCount || 0 }}</div>
-          <div class="macos-stat-label">已处理数</div>
-        </div>
+        <StatCard
+          :icon="Check"
+          :value="stats.processedCount || 0"
+          label="已处理数"
+          type="success"
+        />
       </el-col>
       <el-col :xs="24" :sm="12" :md="6">
-        <div class="macos-stat-card">
-          <div class="macos-stat-icon">
-            <el-icon><Warning /></el-icon>
-          </div>
-          <div class="macos-stat-number">{{ stats.expiredCount || 0 }}</div>
-          <div class="macos-stat-label">即将到期</div>
-        </div>
+        <StatCard
+          :icon="Warning"
+          :value="stats.expiredCount || 0"
+          label="即将到期"
+          type="warning"
+        />
       </el-col>
     </el-row>
 
@@ -190,6 +186,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { noticeApi } from '@/services/api'
+import StatCard from '@/components/base/StatCard.vue'
 import { 
   Document, 
   Paperclip, 

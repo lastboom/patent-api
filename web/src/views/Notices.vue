@@ -214,36 +214,11 @@
   </el-dialog>
 
   <!-- PDF预览对话框 -->
-  <el-dialog
-    v-model="pdfDialogVisible"
-    title="PDF预览"
-    width="80%"
-    :show-close="true"
-  >
-    <div v-if="selectedPDF" class="pdf-preview-container">
-      <el-carousel
-        :height="pdfCarouselHeight"
-        indicator-position="outside"
-        arrow="always"
-        v-if="selectedPDF.files && selectedPDF.files.length > 0"
-      >
-        <el-carousel-item v-for="(file, index) in selectedPDF.files" :key="index">
-          <div class="pdf-item">
-            <h3>{{ file.name }}</h3>
-            <iframe
-              :src="file.url"
-              width="100%"
-              :height="pdfCarouselHeight"
-              frameborder="0"
-            />
-          </div>
-        </el-carousel-item>
-      </el-carousel>
-      <div v-else class="no-files">
-        <el-empty description="暂无PDF文件" />
-      </div>
-    </div>
-  </el-dialog>
+  <NoticePreview 
+    v-model:visible="previewVisible" 
+    :preview-data="previewData" 
+    @closed="handlePreviewClosed"
+  />
 </template>
 
 <script setup>
@@ -262,9 +237,14 @@ import {
   Setting,
   Plus,
   Refresh,
-  Rank
+  Rank,
+  Picture,
+  Folder,
+  FullScreen,
+  Loading
 } from '@element-plus/icons-vue'
-import { ListPageTemplate, StatCard } from '@/components'
+import { ListPageTemplate, StatCard, NoticePreview } from '@/components'
+import { useNoticePreview } from '@/composables/useNoticePreview'
 import { useTable } from '@/composables/useTable'
 import { useCRUD } from '@/composables/useCRUD'
 import { noticeApi } from '@/services/api'
@@ -272,6 +252,15 @@ import { formatDate } from '@/utils/common'
 import draggable from 'vuedraggable'
 
 const router = useRouter()
+
+// 使用预览组合式函数
+const { 
+  visible: previewVisible, 
+  previewData, 
+  openPreview, 
+  closePreview,
+  handleDialogClose: handlePreviewClosed
+} = useNoticePreview()
 
 // 使用组合式函数
 const { 
@@ -311,6 +300,35 @@ const processedPercentage = computed(() => {
 const pdfDialogVisible = ref(false)
 const selectedPDF = ref(null)
 const pdfCarouselHeight = ref('600px')
+const currentFile = ref(null)
+
+// 计算属性：文件分类
+const imageFiles = computed(() => {
+  if (!selectedPDF.value || !selectedPDF.value.files) return []
+  return selectedPDF.value.files.filter(file => isImageFile(file))
+})
+
+const pdfFiles = computed(() => {
+  if (!selectedPDF.value || !selectedPDF.value.files) return []
+  return selectedPDF.value.files.filter(file => isPdfFile(file))
+})
+
+const otherFiles = computed(() => {
+  if (!selectedPDF.value || !selectedPDF.value.files) return []
+  return selectedPDF.value.files.filter(file => !isImageFile(file) && !isPdfFile(file))
+})
+
+// 获取预览状态类型
+const getPreviewStatusType = (status) => {
+  const statusMap = {
+    '待处理': 'info',
+    '处理中': 'warning',
+    '已完成': 'success',
+    '已驳回': 'danger',
+    '已过期': 'warning'
+  }
+  return statusMap[status] || 'info'
+}
 
 // 字段设置相关
 const columnSettingsVisible = ref(false)
@@ -412,46 +430,24 @@ const visibleColumns = computed(() => {
 // 搜索筛选器配置
 const searchFilters = [
   {
-    key: 'notice_number',
-    label: '通知书编号',
-    type: 'input',
-    placeholder: '请输入通知书编号'
-  },
-  {
-    key: 'application_number',
-    label: '申请编号',
-    type: 'input',
-    placeholder: '请输入申请编号'
-  },
-  {
     key: 'notice_type',
     label: '通知书类型',
     type: 'select',
-    placeholder: '请选择通知书类型',
-    class: 'wide-select',
     options: [
       { label: '第一次审查意见通知书', value: '第一次审查意见通知书' },
       { label: '第二次审查意见通知书', value: '第二次审查意见通知书' },
       { label: '第三次审查意见通知书', value: '第三次审查意见通知书' },
-      { label: '第N次审查意见通知书', value: '第N次审查意见通知书' },
-      { label: '补正通知书', value: '补正通知书' },
-      { label: '审查意见通知书', value: '审查意见通知书' },
-      { label: '授权通知书', value: '授权通知书' },
+      { label: '发明专利申请公布及进入实质审查阶段通知书', value: '发明专利申请公布及进入实质审查阶段通知书' },
+      { label: '授予发明专利权通知书', value: '授予发明专利权通知书' },
       { label: '驳回决定', value: '驳回决定' },
-      { label: '视为撤回通知书', value: '视为撤回通知书' },
-      { label: '终止审查通知书', value: '终止审查通知书' },
-      { label: '缴费通知书', value: '缴费通知书' },
-      { label: '年费缴费通知书', value: '年费缴费通知书' },
-      { label: '登记费缴费通知书', value: '登记费缴费通知书' },
-      { label: '滞纳金缴费通知书', value: '滞纳金缴费通知书' }
+      { label: '补正通知书', value: '补正通知书' },
+      { label: '视为撤回通知书', value: '视为撤回通知书' }
     ]
   },
   {
     key: 'status',
     label: '状态',
     type: 'select',
-    placeholder: '请选择状态',
-    class: 'wide-select',
     options: [
       { label: '未处理', value: '未处理' },
       { label: '处理中', value: '处理中' },
@@ -461,44 +457,77 @@ const searchFilters = [
     ]
   },
   {
-    key: 'issue_date',
-    label: '发文日期',
-    type: 'daterange',
-    placeholder: '请选择发文日期范围'
+    key: 'application_number',
+    label: '申请编号',
+    type: 'input'
   },
   {
     key: 'invention_title',
     label: '发明名称',
-    type: 'input',
-    placeholder: '请输入发明名称',
-    advanced: true
+    type: 'input'
+  },
+  {
+    key: 'issue_date',
+    label: '发文日期',
+    type: 'daterange'
+  },
+  {
+    key: 'reply_date',
+    label: '答复日期',
+    type: 'daterange'
   }
 ]
 
-// 操作按钮配置
+// 操作配置
 const actions = [
   {
-    label: '批量删除',
-    type: 'danger',
-    icon: Delete,
-    action: 'batch-delete',
-    requireSelection: true
-  },
-  {
+    key: 'refresh',
     label: '刷新',
     type: 'primary',
-    icon: Refresh,
-    action: 'refresh'
+    icon: Refresh
   },
   {
+    key: 'export',
     label: '导出',
     type: 'success',
-    icon: Download,
-    action: 'export'
+    icon: Download
+  },
+  {
+    key: 'batchDelete',
+    label: '批量删除',
+    type: 'danger',
+    icon: Delete
   }
 ]
 
-// 字段设置相关方法
+// 获取状态标签类型
+const getStatusTagType = (status) => {
+  const statusMap = {
+    '未处理': 'info',
+    '处理中': 'warning',
+    '已完成': 'success',
+    '已过期': 'danger',
+    '已驳回': 'danger'
+  }
+  return statusMap[status] || 'info'
+}
+
+// 操作处理
+const handleAction = (action) => {
+  switch (action.key) {
+    case 'refresh':
+      handleRefresh()
+      break
+    case 'export':
+      handleExport()
+      break
+    case 'batchDelete':
+      handleBatchDelete()
+      break
+  }
+}
+
+// 字段设置
 const handleColumnSettings = () => {
   columnSettingsVisible.value = true
 }
@@ -522,13 +551,14 @@ const deselectAllColumns = () => {
 }
 
 const resetColumns = () => {
+  // 重置为默认设置
   columnSettings.value = [
-    { prop: 'notice_number', label: '通知书编号', visible: true, fixed: true, width: 150, hasWidth: true },
     { prop: 'application_number', label: '申请编号', visible: true, fixed: false, width: 150, hasWidth: true },
     { prop: 'notice_type', label: '通知书类型', visible: true, fixed: false, width: 180, hasWidth: true },
     { prop: 'invention_title', label: '发明名称', visible: true, fixed: false, minWidth: 200, hasWidth: false },
     { prop: 'issue_date', label: '发文日期', visible: true, fixed: false, width: 120, hasWidth: true },
     { prop: 'reply_date', label: '答复日期', visible: true, fixed: false, width: 120, hasWidth: true },
+    { prop: 'fee_reminder_date', label: '费用提醒时间', visible: true, fixed: false, width: 150, hasWidth: true },
     { prop: 'status', label: '状态', visible: true, fixed: false, width: 100, hasWidth: true },
     { prop: 'created_at', label: '创建时间', visible: false, fixed: false, width: 150, hasWidth: true },
     { prop: 'updated_at', label: '更新时间', visible: false, fixed: false, width: 150, hasWidth: true },
@@ -538,7 +568,7 @@ const resetColumns = () => {
 }
 
 const updateVisibleColumns = () => {
-  // 触发响应式更新
+  // 触发重新计算
   columnSettings.value = [...columnSettings.value]
 }
 
@@ -547,18 +577,18 @@ const handleColumnSort = () => {
 }
 
 const saveColumnSettings = () => {
-  // 保存到本地存储
   localStorage.setItem('notice_column_settings', JSON.stringify(columnSettings.value))
   columnSettingsVisible.value = false
   ElMessage.success('字段设置已保存')
 }
 
-// 批量状态修改相关方法
+// 批量状态修改
 const handleBatchStatusUpdate = () => {
   if (selectedRows.value.length === 0) {
-    ElMessage.warning('请选择要修改的通知书')
+    ElMessage.warning('请选择要修改状态的通知书')
     return
   }
+  
   batchStatusForm.value = {
     status: '',
     remark: ''
@@ -572,23 +602,19 @@ const confirmBatchStatusUpdate = async () => {
     return
   }
   
+  batchStatusLoading.value = true
   try {
-    batchStatusLoading.value = true
-    
-    // 使用批量更新API
+    const ids = selectedRows.value.map(row => row.id)
     await noticeApi.batchUpdateStatus({
-      ids: selectedRows.value.map(row => row.id),
+      ids,
       status: batchStatusForm.value.status,
       remark: batchStatusForm.value.remark
     })
     
-    ElMessage.success(`成功修改 ${selectedRows.value.length} 条记录的状态`)
+    ElMessage.success('批量修改状态成功')
     batchStatusVisible.value = false
-    handleRefresh()
+    loadData()
     loadStats()
-    
-    // 清空选择
-    selectedRows.value = []
   } catch (error) {
     console.error('批量修改状态失败:', error)
     ElMessage.error('批量修改状态失败')
@@ -602,41 +628,15 @@ const handleSelectionChange = (selection) => {
   selectedRows.value = selection
 }
 
-// 获取状态标签类型
-const getStatusTagType = (status) => {
-  const statusMap = {
-    '未处理': 'warning',
-    '处理中': 'primary',
-    '已完成': 'success',
-    '已过期': 'danger',
-    '已驳回': 'info'
-  }
-  return statusMap[status] || 'default'
-}
-
 // 加载统计数据
 const loadStats = async () => {
   try {
     const response = await noticeApi.getStats()
-    stats.value = response.data || response
+    if (response.success) {
+      stats.value = response.data
+    }
   } catch (error) {
     console.error('加载统计数据失败:', error)
-  }
-}
-
-// 处理操作
-const handleAction = (action) => {
-  switch (action.action) {
-    case 'batch-delete':
-      handleBatchDelete()
-      break
-    case 'refresh':
-      handleRefresh()
-      loadStats()
-      break
-    case 'export':
-      handleExport()
-      break
   }
 }
 
@@ -691,31 +691,28 @@ const handleActionClick = (row, action) => {
 }
 
 // 修改状态
-const handleUpdateStatus = async (row) => {
-  const statusMap = {
-    '未处理': 'warning',
-    '处理中': 'primary', 
-    '已完成': 'success',
-    '已过期': 'danger',
-    '已驳回': 'info'
-  }
+const handleUpdateStatus = (row) => {
+  const statusOptions = [
+    { label: '未处理', value: '未处理' },
+    { label: '处理中', value: '处理中' },
+    { label: '已完成', value: '已完成' },
+    { label: '已过期', value: '已过期' },
+    { label: '已驳回', value: '已驳回' }
+  ]
   
-  const statusOptions = Object.keys(statusMap)
+  const radioOptions = statusOptions.map(option => 
+    `<label style="display: block; margin: 8px 0;">
+      <input type="radio" name="status" value="${option.value}" ${row.status === option.value ? 'checked' : ''}> 
+      ${option.label}
+    </label>`
+  ).join('')
   
   try {
-    // 创建状态选择的HTML
-    const statusHTML = statusOptions.map(status => 
-      `<label style="display: block; margin: 8px 0;">
-        <input type="radio" name="status" value="${status}" ${status === row.status ? 'checked' : ''}> 
-        ${status}
-      </label>`
-    ).join('')
-    
-    const { value } = await ElMessageBox.confirm(
-      `<div>
-        <p>当前状态：<span style="color: ${statusMap[row.status] === 'success' ? '#67c23a' : '#f56c6c'}">${row.status}</span></p>
-        <p>选择新状态：</p>
-        ${statusHTML}
+    ElMessageBox.confirm(
+      `<div style="margin: 16px 0;">
+        <p style="margin-bottom: 12px;">当前状态：<strong>${row.status || '未设置'}</strong></p>
+        <p style="margin-bottom: 12px;">选择新状态：</p>
+        ${radioOptions}
       </div>`,
       '修改通知书状态',
       {
@@ -768,39 +765,37 @@ const handleUpdateStatus = async (row) => {
 
 // PDF预览
 const handlePDFPreview = (row) => {
-  // 实现PDF预览逻辑
-  if (row && row.attachments && row.attachments.length > 0) {
-    selectedPDF.value = {
-      files: row.attachments.map(attachment => ({
-        name: attachment.file_name,
-        url: `/api/files/serve?path=${attachment.file_path}`
-      }))
-    }
-    pdfDialogVisible.value = true
-  } else {
-    // 如果没有附件数据，尝试从API获取
-    fetchNoticePreview(row.id)
-  }
+  openPreview(row)
 }
 
 // 获取通知书预览数据
-const fetchNoticePreview = async (noticeId) => {
+const fetchNoticePreview = async (noticeId, noticeData) => {
   try {
     const response = await noticeApi.getNoticePreview(noticeId)
     if (response.data && response.data.pdfFiles && response.data.pdfFiles.length > 0) {
       selectedPDF.value = {
+        noticeTitle: noticeData?.notice_type || '通知书预览',
+        noticeType: noticeData?.notice_type || '',
+        issueDate: formatDate(noticeData?.issue_date),
+        status: noticeData?.status || '待处理',
         files: response.data.pdfFiles.map(file => ({
           name: file.name,
-          url: `/api/files/serve?path=${file.path}`
+          url: `/api/notice/file/?path=${encodeURIComponent(file.path)}`,
+          size: file.size || 0,
+          type: file.type || ''
         }))
+      }
+      // 默认选择第一个文件
+      if (selectedPDF.value.files.length > 0) {
+        currentFile.value = selectedPDF.value.files[0]
       }
       pdfDialogVisible.value = true
     } else {
-      ElMessage.warning('该通知书暂无PDF文件')
+      ElMessage.warning('该通知书暂无附件文件')
     }
   } catch (error) {
-    console.error('获取预览数据失败:', error)
-    ElMessage.error('获取预览数据失败')
+    console.error('获取通知书预览失败:', error)
+    ElMessage.error('获取通知书预览失败')
   }
 }
 
@@ -843,6 +838,85 @@ const handleExport = () => {
   // 实现导出逻辑
   ElMessage.info('导出功能开发中...')
 }
+
+// 文件预览相关方法
+const isImageFile = (file) => {
+  const imageExtensions = ['.jpg', '.jpeg', '.png', '.gif', '.bmp', '.webp', '.svg', '.tif', '.tiff'];
+  return imageExtensions.some(ext => file.name.toLowerCase().endsWith(ext));
+};
+
+const isPdfFile = (file) => {
+  return file.name.toLowerCase().endsWith('.pdf');
+};
+
+const formatFileSize = (bytes) => {
+  if (bytes === 0) return '0 Bytes';
+  const k = 1024;
+  const sizes = ['Bytes', 'KB', 'MB', 'GB', 'TB'];
+  const i = Math.floor(Math.log(bytes) / Math.log(k));
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+};
+
+const selectFile = (file) => {
+  currentFile.value = file;
+};
+
+const downloadFile = (file) => {
+  // 创建下载链接
+  const link = document.createElement('a');
+  link.href = file.url + '&disposition=attachment';
+  link.download = file.name;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+};
+
+const downloadAllFiles = () => {
+  if (selectedPDF.value && selectedPDF.value.files) {
+    selectedPDF.value.files.forEach((file, index) => {
+      setTimeout(() => {
+        downloadFile(file);
+      }, index * 100); // 添加延迟，避免浏览器阻止多个下载
+    });
+  }
+};
+
+const refreshPreview = () => {
+  if (currentFile.value && currentFile.value.url) {
+    // 添加时间戳来强制刷新
+    const refreshUrl = currentFile.value.url + (currentFile.value.url.includes('?') ? '&' : '?') + 't=' + new Date().getTime();
+    currentFile.value.url = refreshUrl;
+    
+    // 重新加载当前文件的iframe内容
+    const iframe = document.querySelector('.pdf-frame');
+    if (iframe) {
+      iframe.src = iframe.src;
+    }
+  }
+};
+
+const fullscreenPreview = () => {
+  if (currentFile.value) {
+    // 在新窗口中打开文件进行全屏预览
+    window.open(currentFile.value.url, '_blank', 'fullscreen=yes');
+  }
+};
+
+const handleImageLoad = () => {
+  console.log('图片加载成功');
+};
+
+const handleImageError = (e) => {
+  console.error('图片加载失败:', e);
+  ElMessage.error('图片加载失败');
+};
+
+// 监听预览对话框关闭事件
+const handlePreviewDialogClose = () => {
+  // 清理预览状态
+  selectedPDF.value = null;
+  currentFile.value = null;
+};
 
 // 初始化
 onMounted(() => {
@@ -977,5 +1051,450 @@ onMounted(() => {
 /* 批量状态修改样式 */
 .batch-status-form {
   padding: 16px 0;
+}
+
+/* PDF预览对话框样式 */
+.preview-dialog {
+  border-radius: 12px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(10px);
+  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
+}
+
+.preview-container {
+  display: flex;
+  flex-direction: column;
+  height: 70vh;
+  min-height: 600px;
+  max-height: 80vh;
+  padding: 20px;
+}
+
+.preview-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 15px;
+  margin-bottom: 15px;
+  border-bottom: 1px solid #eee;
+}
+
+.header-left {
+  flex: 1;
+}
+
+.notice-info {
+  margin-bottom: 8px;
+}
+
+.notice-title {
+  font-size: 20px;
+  font-weight: bold;
+  color: #333;
+  margin-bottom: 5px;
+}
+
+.notice-meta {
+  font-size: 14px;
+  color: #666;
+  display: flex;
+  align-items: center;
+  gap: 15px;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.status-tag {
+  font-size: 12px;
+  font-weight: 500;
+  border-radius: 8px;
+  padding: 4px 8px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.preview-body {
+  display: flex;
+  flex: 1;
+  gap: 20px;
+  overflow: hidden;
+}
+
+.preview-sidebar {
+  width: 280px;
+  background: rgba(248, 249, 250, 0.8);
+  border-radius: 8px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+  padding: 16px;
+  overflow-y: auto;
+  flex-shrink: 0;
+  backdrop-filter: blur(5px);
+}
+
+.sidebar-header {
+  margin-bottom: 16px;
+}
+
+.sidebar-header h3 {
+  font-size: 16px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+}
+
+.file-summary {
+  display: flex;
+  gap: 12px;
+  font-size: 12px;
+  color: #666;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background: rgba(255, 255, 255, 0.5);
+  border-radius: 4px;
+}
+
+.file-list {
+  max-height: calc(70vh - 120px);
+  overflow-y: auto;
+}
+
+.file-section {
+  margin-bottom: 16px;
+}
+
+.section-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: #333;
+  margin-bottom: 8px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.file-items {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.file-item {
+  display: flex;
+  align-items: center;
+  padding: 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  background: rgba(255, 255, 255, 0.6);
+}
+
+.file-item:hover {
+  background: rgba(255, 255, 255, 0.8);
+  border-color: #409eff;
+  transform: translateY(-1px);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.file-item.active {
+  border-color: #409eff;
+  background: rgba(64, 158, 255, 0.1);
+  box-shadow: 0 2px 8px rgba(64, 158, 255, 0.2);
+}
+
+.file-icon {
+  font-size: 16px;
+  margin-right: 8px;
+  flex-shrink: 0;
+}
+
+.image-icon {
+  color: #409eff;
+}
+
+.pdf-icon {
+  color: #67c23a;
+}
+
+.other-icon {
+  color: #909399;
+}
+
+.file-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.filename {
+  font-size: 12px;
+  font-weight: 500;
+  color: #333;
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.file-size {
+  font-size: 11px;
+  color: #909399;
+  margin-top: 2px;
+}
+
+.empty-files {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 200px;
+  color: #909399;
+}
+
+.preview-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
+  overflow: hidden;
+  backdrop-filter: blur(5px);
+}
+
+.current-file-preview {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  padding: 16px;
+}
+
+.preview-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.toolbar-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+}
+
+.current-filename {
+  font-size: 14px;
+  font-weight: 600;
+  color: #333;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar-right {
+  display: flex;
+  gap: 8px;
+}
+
+.preview-area {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: rgba(240, 242, 245, 0.5);
+  border-radius: 8px;
+  overflow: hidden;
+  min-height: 400px;
+}
+
+.image-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 20px;
+}
+
+.preview-image {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.pdf-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 10px;
+}
+
+.pdf-frame {
+  width: 100%;
+  height: 100%;
+  border: none;
+  border-radius: 4px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.unsupported-preview,
+.empty-preview {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 40px;
+}
+
+.unsupported-content,
+.empty-content {
+  max-width: 300px;
+}
+
+.unsupported-icon,
+.empty-icon {
+  font-size: 48px;
+  color: #909399;
+  margin-bottom: 16px;
+}
+
+.unsupported-content h3,
+.empty-content h3 {
+  font-size: 16px;
+  color: #333;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.unsupported-content p,
+.empty-content p {
+  font-size: 14px;
+  color: #666;
+  margin-bottom: 16px;
+}
+
+.preview-loading {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  height: 300px;
+  color: #666;
+}
+
+.loading-icon {
+  font-size: 32px;
+  color: #409eff;
+  margin-bottom: 12px;
+}
+
+.preview-loading p {
+  font-size: 14px;
+  color: #666;
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .preview-container {
+    height: 60vh;
+    min-height: 500px;
+  }
+  
+  .preview-sidebar {
+    width: 240px;
+  }
+  
+  .preview-body {
+    gap: 16px;
+  }
+}
+
+@media (max-width: 768px) {
+  .preview-container {
+    height: 70vh;
+    min-height: 400px;
+    padding: 16px;
+  }
+  
+  .preview-body {
+    flex-direction: column;
+    gap: 16px;
+  }
+  
+  .preview-sidebar {
+    width: 100%;
+    height: 200px;
+    order: 2;
+  }
+  
+  .preview-content {
+    order: 1;
+    min-height: 300px;
+  }
+  
+  .notice-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+  
+  .header-actions {
+    flex-direction: column;
+    gap: 8px;
+  }
+}
+
+@media (max-width: 480px) {
+  .preview-container {
+    padding: 12px;
+  }
+  
+  .preview-header {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+  
+  .header-actions {
+    flex-direction: row;
+    width: 100%;
+    justify-content: space-between;
+  }
+  
+  .notice-title {
+    font-size: 16px;
+  }
+  
+  .toolbar-right {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .file-summary {
+    flex-direction: column;
+    gap: 4px;
+  }
 }
 </style> 

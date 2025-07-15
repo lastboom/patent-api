@@ -49,10 +49,10 @@ const handleAction = (action) => {
 <style scoped>
 .macos-actions {
   display: flex;
-  gap: 8px; /* 减少按钮间距 */
+  gap: 6px; /* 减少按钮间距 */
   align-items: center;
   flex-wrap: wrap;
-  min-height: 32px; /* 设置最小高度 */
+  min-height: 24px; /* 减少最小高度 */
 }
 
 .macos-actions.vertical {
@@ -61,7 +61,7 @@ const handleAction = (action) => {
 }
 
 .macos-actions.vertical .macos-button {
-  margin-bottom: 8px;
+  margin-bottom: 6px; /* 减少垂直间距 */
   margin-right: 0;
 }
 
@@ -70,9 +70,9 @@ const handleAction = (action) => {
 }
 
 .macos-button {
-  height: 32px; /* 设置按钮高度 */
-  padding: 0 12px; /* 减少按钮内边距 */
-  font-size: 14px;
+  height: 26px; /* 减少按钮高度 */
+  padding: 0 10px; /* 减少按钮内边距 */
+  font-size: 12px; /* 减小字体大小 */
   border-radius: 6px;
   transition: all 0.2s ease;
 }
@@ -84,13 +84,13 @@ const handleAction = (action) => {
 /* 响应式设计 */
 @media (max-width: 768px) {
   .macos-actions {
-    gap: 6px;
+    gap: 4px; /* 减少移动端按钮间距 */
   }
   
   .macos-button {
-    height: 30px;
-    padding: 0 10px;
-    font-size: 13px;
+    height: 24px; /* 减少移动端按钮高度 */
+    padding: 0 8px; /* 减少移动端按钮内边距 */
+    font-size: 11px; /* 减小移动端字体大小 */
   }
 }
 </style> 

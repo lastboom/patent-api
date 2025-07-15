@@ -101,13 +101,14 @@
 .macos-card-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 20px 24px;
+  gap: 10px; /* 减少元素间距 */
+  padding: 2px 10px; /* 减少内边距 */
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
-  font-size: 16px;
+  font-size: 13px; /* 减小标题字体大小 */
   font-weight: 600;
   color: #2c3e50;
   background: rgba(255, 255, 255, 0.8);
+  min-height: 24px; /* 减少最小高度 */
 }
 
 .macos-card-body {

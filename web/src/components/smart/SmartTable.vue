@@ -194,13 +194,20 @@ const emit = defineEmits([
 const getTagType = (value, tagMap, tagType) => {
   // 如果有tagType函数，优先使用
   if (typeof tagType === 'function') {
-    return tagType(value)
+    const result = tagType(value)
+    // 确保返回的类型是ElTag支持的类型
+    const validTypes = ['primary', 'success', 'info', 'warning', 'danger']
+    return validTypes.includes(result) ? result : 'info'
   }
   
   // 如果有tagMap配置，使用tagMap
-  if (!tagMap) return 'default'
+  if (!tagMap) return 'info'
   const item = tagMap.find(item => item.value === value)
-  return item ? item.type : 'default'
+  const type = item ? item.type : 'info'
+  
+  // 确保返回的类型是ElTag支持的类型
+  const validTypes = ['primary', 'success', 'info', 'warning', 'danger']
+  return validTypes.includes(type) ? type : 'info'
 }
 
 const getTagText = (value, tagMap) => {

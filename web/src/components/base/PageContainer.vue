@@ -193,26 +193,27 @@ defineProps({
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 12px;
-  padding: 3px 12px; /* 进一步减少头部内边距 */
+  gap: 10px; /* 减少元素间距 */
+  padding: 2px 10px; /* 进一步减少头部内边距 */
   background: #f8f9fa;
   color: #333;
   font-weight: 600;
-  font-size: 15px;
+  font-size: 13px; /* 减小标题字体大小 */
   border-bottom: 1px solid #e5e7eb;
-  min-height: 28px; /* 大幅减少最小高度 */
+  min-height: 24px; /* 进一步减少最小高度 */
 }
 
 .macos-card-header .el-icon {
-  margin-right: 6px;
-  font-size: 16px;
+  margin-right: 4px; /* 减少图标右边距 */
+  font-size: 14px; /* 减小图标字体大小 */
 }
 
 .macos-actions {
   display: flex;
-  gap: 4px; /* 进一步减少按钮间距 */
+  gap: 3px; /* 进一步减少按钮间距 */
   margin-left: auto;
   align-items: center;
+  min-height: 20px; /* 减少按钮区域的最小高度 */
 }
 
 .macos-search-section {
@@ -258,12 +259,13 @@ defineProps({
 
 /* 全局按钮样式优化 */
 :deep(.el-button--small) {
-  height: 28px; /* 小按钮高度 */
-  padding: 0 8px; /* 小按钮内边距 */
-  font-size: 12px; /* 小按钮字体 */
+  height: 26px; /* 减少小按钮高度 */
+  padding: 0 8px; /* 减少小按钮内边距 */
+  font-size: 12px; /* 减小小按钮字体 */
 }
 
 :deep(.macos-actions .el-button) {
   margin-left: 0; /* 移除默认按钮间距 */
+  line-height: 1; /* 减少行高 */
 }
 </style> 

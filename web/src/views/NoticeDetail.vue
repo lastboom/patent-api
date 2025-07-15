@@ -22,149 +22,265 @@
     </div>
     
     <!-- 正常内容 -->
-    <div v-else class="macos-card">
-      <div class="macos-card-header">
-        <el-button @click="$router.go(-1)" :icon="ArrowLeft" circle class="back-button" />
-        <el-icon><Document /></el-icon>
-        <span>{{ notice.notice_type || '通知书详情' }}</span>
-      </div>
-
-      <div class="macos-card-body">
-        <!-- 基本信息 -->
-        <div class="info-section">
-          <h3 class="section-title">
-            <el-icon><InfoFilled /></el-icon>
-            基本信息
-          </h3>
-          <el-descriptions :column="2" border class="macos-descriptions">
-            <el-descriptions-item label="通知书编号">{{ notice.notice_number }}</el-descriptions-item>
-            <el-descriptions-item label="通知书名称">{{ notice.notice_type }}</el-descriptions-item>
-            <el-descriptions-item label="发明名称">{{ notice.invention_title }}</el-descriptions-item>
-            <el-descriptions-item label="申请编号">{{ notice.application_number }}</el-descriptions-item>
-            <el-descriptions-item label="发文日期">{{ formatDate(notice.issue_date) }}</el-descriptions-item>
-            <el-descriptions-item label="答复日期">{{ formatDate(notice.reply_date) }}</el-descriptions-item>
-            <el-descriptions-item label="通知书ID">{{ notice.tongzhisid }}</el-descriptions-item>
-            <el-descriptions-item label="内部编号">{{ notice.internal_number || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="下载日期">{{ notice.download_date || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="下载次数">{{ notice.download_count || '0' }}</el-descriptions-item>
-            <el-descriptions-item label="导出状态">{{ notice.export_status || '-' }}</el-descriptions-item>
-            <el-descriptions-item label="状态">
-              <el-tag :type="getStatusType(notice.status)" class="macos-tag">
+    <div v-else class="notice-detail-container">
+      <!-- 头部区域 -->
+      <div class="detail-header">
+        <div class="header-left">
+          <el-button @click="$router.go(-1)" :icon="ArrowLeft" circle class="back-button" />
+          <div class="header-info">
+            <h1 class="notice-title">{{ notice.notice_type || '通知书详情' }}</h1>
+            <div class="notice-meta">
+              <span class="meta-item">
+                <el-icon><Calendar /></el-icon>
+                {{ formatDate(notice.issue_date) }}
+              </span>
+              <span class="meta-item">
+                <el-icon><Clock /></el-icon>
+                {{ formatDate(notice.created_at) }}
+              </span>
+              <el-tag :type="getStatusType(notice.status)" class="status-tag">
                 {{ notice.status || '待处理' }}
               </el-tag>
-            </el-descriptions-item>
-            <el-descriptions-item label="创建时间">{{ formatDate(notice.created_at) }}</el-descriptions-item>
-            <el-descriptions-item label="更新时间">{{ formatDate(notice.updated_at) }}</el-descriptions-item>
-          </el-descriptions>
+            </div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <el-button type="primary" :icon="View" size="small" @click="openPreview">预览</el-button>
+          <el-button type="success" :icon="Edit" size="small">编辑</el-button>
+          <el-button type="info" :icon="Download" size="small">导出</el-button>
+        </div>
+      </div>
+
+      <!-- 主要内容区域 -->
+      <div class="detail-content">
+        <!-- 基本信息卡片 -->
+        <div class="info-card">
+          <div class="card-header">
+            <el-icon class="card-icon"><InfoFilled /></el-icon>
+            <span class="card-title">基本信息</span>
+          </div>
+          <div class="info-grid">
+            <div class="info-item">
+              <label>通知书编号</label>
+              <span class="info-value">{{ notice.notice_number || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>申请编号</label>
+              <span class="info-value">{{ notice.application_number || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>发明名称</label>
+              <span class="info-value invention-title">{{ notice.invention_title || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>通知书类型</label>
+              <span class="info-value">{{ notice.notice_type || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>发文日期</label>
+              <span class="info-value">{{ formatDate(notice.issue_date) }}</span>
+            </div>
+            <div class="info-item">
+              <label>答复日期</label>
+              <span class="info-value">{{ formatDate(notice.reply_date) }}</span>
+            </div>
+            <div class="info-item">
+              <label>通知书ID</label>
+              <span class="info-value">{{ notice.tongzhisid || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>内部编号</label>
+              <span class="info-value">{{ notice.internal_number || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>下载次数</label>
+              <span class="info-value">{{ notice.download_count || '0' }}</span>
+            </div>
+            <div class="info-item">
+              <label>导出状态</label>
+              <span class="info-value">{{ notice.export_status || '-' }}</span>
+            </div>
+            <div class="info-item">
+              <label>更新时间</label>
+              <span class="info-value">{{ formatDate(notice.updated_at) }}</span>
+            </div>
+          </div>
         </div>
 
-        <!-- 附件列表 -->
-        <div class="attachments-section">
-          <h3 class="section-title">
-            <el-icon><Paperclip /></el-icon>
-            附件列表 (共{{ attachments.length }}个)
-          </h3>
+        <!-- 附件信息卡片 -->
+        <div class="attachments-card">
+          <div class="card-header">
+            <div class="card-header-left">
+              <el-icon class="card-icon"><Paperclip /></el-icon>
+              <span class="card-title">附件列表</span>
+            </div>
+            <div class="card-header-right">
+              <div class="attachment-summary">
+                <span class="summary-item">
+                  <el-icon><Picture /></el-icon>
+                  {{ imageAttachments.length }}
+                </span>
+                <span class="summary-item">
+                  <el-icon><Document /></el-icon>
+                  {{ pdfAttachments.length }}
+                </span>
+                <span class="summary-item">
+                  <el-icon><Folder /></el-icon>
+                  {{ otherAttachments.length }}
+                </span>
+              </div>
+              <el-button 
+                v-if="attachments.length > 0" 
+                type="primary" 
+                size="small" 
+                :icon="View" 
+                @click="openPreview"
+              >
+                预览全部
+              </el-button>
+            </div>
+          </div>
           
-          <!-- 图片文件直接预览 -->
-          <div v-if="imageAttachments.length > 0" class="image-attachments-section">
-            <h4 class="subsection-title">📷 图片文件预览</h4>
-            <div class="attachment-images-preview">
-              <div 
-                v-for="(attachment, index) in imageAttachments" 
-                :key="index"
-                class="image-preview-item"
-              >
-                <img 
-                  :src="attachment.previewUrl" 
-                  :alt="attachment.filename"
-                  class="preview-image"
+          <!-- 附件内容 -->
+          <div class="attachments-content">
+            <!-- 图片文件预览 -->
+            <div v-if="imageAttachments.length > 0" class="attachment-section">
+              <h4 class="section-subtitle">
+                <el-icon><Picture /></el-icon>
+                图片文件 ({{ imageAttachments.length }})
+              </h4>
+              <div class="image-gallery">
+                <div 
+                  v-for="(attachment, index) in imageAttachments" 
+                  :key="index"
+                  class="image-item"
                   @click="openImageModal(attachment)"
-                />
-                <div class="image-info">
-                  <div class="filename">{{ attachment.filename }}</div>
-                  <div class="file-size">{{ formatFileSize(attachment.size) }}</div>
+                >
+                  <div class="image-wrapper">
+                    <img 
+                      :src="attachment.previewUrl" 
+                      :alt="attachment.filename"
+                      class="preview-image"
+                    />
+                    <div class="image-overlay">
+                      <el-icon class="preview-icon"><View /></el-icon>
+                    </div>
+                  </div>
+                  <div class="image-info">
+                    <span class="filename">{{ attachment.filename }}</span>
+                    <span class="file-size">{{ formatFileSize(attachment.size) }}</span>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- PDF文件预览 -->
-          <div v-if="pdfAttachments.length > 0" class="pdf-attachments-section">
-            <h4 class="subsection-title">📄 PDF文件预览</h4>
-            <div class="pdf-preview-list">
-              <div 
-                v-for="(attachment, index) in pdfAttachments" 
-                :key="index"
-                class="pdf-preview-item"
-              >
-                <div class="pdf-icon">
-                  <el-icon><Document /></el-icon>
-                </div>
-                <div class="pdf-info">
-                  <div class="filename">{{ attachment.filename }}</div>
-                  <div class="file-size">{{ formatFileSize(attachment.size) }}</div>
-                </div>
-                <div class="pdf-actions">
-                  <el-button type="primary" size="small" @click="openPdfModal(attachment)">
-                    <el-icon><View /></el-icon>
-                    预览
-                  </el-button>
-                  <el-button size="small" @click="downloadFile(attachment)">
-                    <el-icon><Download /></el-icon>
-                    下载
-                  </el-button>
+            <!-- PDF文件列表 -->
+            <div v-if="pdfAttachments.length > 0" class="attachment-section">
+              <h4 class="section-subtitle">
+                <el-icon><Document /></el-icon>
+                PDF文件 ({{ pdfAttachments.length }})
+              </h4>
+              <div class="file-list">
+                <div 
+                  v-for="(attachment, index) in pdfAttachments" 
+                  :key="index"
+                  class="file-item"
+                >
+                  <div class="file-icon pdf-icon">
+                    <el-icon><Document /></el-icon>
+                  </div>
+                  <div class="file-info">
+                    <span class="filename">{{ attachment.filename }}</span>
+                    <span class="file-size">{{ formatFileSize(attachment.size) }}</span>
+                  </div>
+                  <div class="file-actions">
+                    <el-button type="primary" size="small" @click="openPreview">
+                      <el-icon><View /></el-icon>
+                      预览
+                    </el-button>
+                    <el-button size="small" @click="downloadFile(attachment)">
+                      <el-icon><Download /></el-icon>
+                      下载
+                    </el-button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- 其他文件 -->
-          <div v-if="otherAttachments.length > 0" class="other-attachments-section">
-            <h4 class="subsection-title">📁 其他文件</h4>
-            <div class="other-files-list">
-              <div 
-                v-for="(attachment, index) in otherAttachments" 
-                :key="index"
-                class="other-file-item"
-              >
-                <div class="file-icon">
-                  <el-icon><Document /></el-icon>
-                </div>
-                <div class="file-info">
-                  <div class="filename">{{ attachment.filename }}</div>
-                  <div class="file-size">{{ formatFileSize(attachment.size) }}</div>
-                </div>
-                <div class="file-actions">
-                  <el-button size="small" @click="downloadFile(attachment)">
-                    <el-icon><Download /></el-icon>
-                    下载
-                  </el-button>
+            <!-- 其他文件列表 -->
+            <div v-if="otherAttachments.length > 0" class="attachment-section">
+              <h4 class="section-subtitle">
+                <el-icon><Folder /></el-icon>
+                其他文件 ({{ otherAttachments.length }})
+              </h4>
+              <div class="file-list">
+                <div 
+                  v-for="(attachment, index) in otherAttachments" 
+                  :key="index"
+                  class="file-item"
+                >
+                  <div class="file-icon other-icon">
+                    <el-icon><Document /></el-icon>
+                  </div>
+                  <div class="file-info">
+                    <span class="filename">{{ attachment.filename }}</span>
+                    <span class="file-size">{{ formatFileSize(attachment.size) }}</span>
+                  </div>
+                  <div class="file-actions">
+                    <el-button size="small" @click="downloadFile(attachment)">
+                      <el-icon><Download /></el-icon>
+                      下载
+                    </el-button>
+                  </div>
                 </div>
               </div>
             </div>
-          </div>
 
-          <!-- 无附件状态 -->
-          <div v-if="attachments.length === 0" class="empty-attachments">
-            <el-empty description="暂无附件" />
+            <!-- 无附件状态 -->
+            <div v-if="attachments.length === 0" class="empty-attachments">
+              <el-empty description="暂无附件">
+                <template #image>
+                  <el-icon class="empty-icon"><Document /></el-icon>
+                </template>
+              </el-empty>
+            </div>
           </div>
         </div>
       </div>
     </div>
 
     <!-- 图片预览模态框 -->
-    <el-dialog v-model="imageModalVisible" :title="currentImage?.filename" width="80%" class="image-modal">
+    <el-dialog 
+      v-model="imageModalVisible" 
+      :title="currentImage?.filename" 
+      width="80%" 
+      class="image-modal"
+      :show-close="true"
+    >
       <div class="modal-image-container">
         <img :src="currentImage?.previewUrl" :alt="currentImage?.filename" class="modal-image" />
       </div>
     </el-dialog>
 
     <!-- PDF预览模态框 -->
-    <el-dialog v-model="pdfModalVisible" :title="currentPdf?.filename" width="90%" class="pdf-modal">
+    <el-dialog 
+      v-model="pdfModalVisible" 
+      :title="currentPdf?.filename" 
+      width="90%" 
+      class="pdf-modal"
+      :show-close="true"
+    >
       <div class="modal-pdf-container">
         <iframe :src="currentPdf?.previewUrl" class="modal-pdf"></iframe>
       </div>
     </el-dialog>
+
+    <!-- 通知书预览组件 -->
+    <NoticePreview 
+      v-model:visible="previewVisible" 
+      :preview-data="previewData" 
+      @closed="handlePreviewClosed"
+    />
   </div>
 </template>
 
@@ -175,23 +291,30 @@ import { ref, onMounted, computed, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import { noticeApi } from '@/services/api'
-import { ArrowLeft, View, Download, Document, InfoFilled, FolderOpened, Paperclip, Loading, Warning } from '@element-plus/icons-vue'
+import { ArrowLeft, View, Download, Document, InfoFilled, FolderOpened, Paperclip, Loading, Warning, Calendar, Clock, Edit, Picture, Folder } from '@element-plus/icons-vue'
+import { NoticePreview } from '@/components'
+import { useNoticePreview } from '@/composables/useNoticePreview'
 
 console.log('=== NoticeDetail.vue imports完成 ===')
 
 const route = useRoute()
 console.log('=== NoticeDetail.vue route对象:', route)
 
+// 使用预览组合式函数
+const { 
+  visible: previewVisible, 
+  previewData, 
+  openPreviewFromAttachments,
+  handleDialogClose: handlePreviewClosed
+} = useNoticePreview()
+
 const loading = ref(false)
 const notice = ref(null)
 const attachments = ref([])
-const previewVisible = ref(false)
 const previewUrl = ref('')
 const dialogPreviewHeight = ref('600px')
 const imageModalVisible = ref(false)
-const pdfModalVisible = ref(false)
 const currentImage = ref(null)
-const currentPdf = ref(null)
 
 // 计算预览对话框的合适高度
 const calculateDialogHeight = () => {
@@ -363,20 +486,20 @@ const previewFile = (attachment) => {
   // 构建预览URL
   if (ext === '.tif' || ext === '.tiff') {
     // TIF文件转换为PNG预览
-    previewUrl.value = `/api/files/serve?path=${encodeURIComponent(filePath)}&convert=png`
+    previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}&convert=png`
     console.log('TIF文件预览URL:', previewUrl.value)
   } else if (ext === '.pdf') {
     // PDF文件直接预览
-    previewUrl.value = `/api/files/serve?path=${encodeURIComponent(filePath)}`
+    previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
     console.log('PDF文件预览URL:', previewUrl.value)
   } else if (['.jpg', '.jpeg', '.png', '.gif', '.bmp'].includes(ext)) {
     // 图片文件直接预览
-    previewUrl.value = `/api/files/serve?path=${encodeURIComponent(filePath)}`
+    previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
     console.log('图片文件预览URL:', previewUrl.value)
   } else {
     // 对于其他文件类型，也尝试直接预览
     console.warn('未知文件类型，尝试直接预览:', ext)
-    previewUrl.value = `/api/files/serve?path=${encodeURIComponent(filePath)}`
+    previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
     console.log('其他文件预览URL:', previewUrl.value)
   }
   
@@ -398,7 +521,7 @@ const downloadFile = (attachment) => {
   
   // 创建下载链接
   const link = document.createElement('a')
-  link.href = `/api/files/serve?path=${encodeURIComponent(filePath)}&disposition=attachment`
+  link.href = `/api/notice/file/?path=${encodeURIComponent(filePath)}&disposition=attachment`
   link.download = attachment.filename || attachment.file_name || 'download'
   document.body.appendChild(link)
   link.click()
@@ -425,13 +548,15 @@ const openImageModal = (attachment) => {
   imageModalVisible.value = true
 }
 
-// 打开PDF模态框
-const openPdfModal = (attachment) => {
-  currentPdf.value = {
-    filename: attachment.filename || attachment.file_name,
-    previewUrl: attachment.previewUrl || getAttachmentPreviewUrl(attachment)
+// 统一的预览方法
+const openPreview = () => {
+  if (!notice.value || !attachments.value || attachments.value.length === 0) {
+    ElMessage.warning('暂无附件可预览')
+    return
   }
-  pdfModalVisible.value = true
+  
+  // 使用openPreviewFromAttachments方法
+  openPreviewFromAttachments(notice.value, attachments.value)
 }
 
 // 格式化文件大小
@@ -481,8 +606,8 @@ const getAttachmentPreviewUrl = (attachment) => {
     ext = '.' + ext
   }
   
-  // 构建预览URL - 使用统一的文件服务接口
-  const baseUrl = `/api/files/serve?path=${encodeURIComponent(filePath)}`
+  // 构建预览URL - 使用正确的后端路由
+  const baseUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
   
   // 对于TIF文件，添加转换参数
   if (ext === '.tif' || ext === '.tiff') {
@@ -551,7 +676,7 @@ onUnmounted(() => {
 <style scoped>
 /* macOS风格样式 */
 .macos-page {
-  padding: 20px;
+  padding: 16px;
   background: #f5f7fa;
   min-height: 100vh;
 }
@@ -561,12 +686,12 @@ onUnmounted(() => {
   display: flex;
   justify-content: center;
   align-items: center;
-  min-height: 300px; /* 确保有足够的空间显示卡片 */
+  min-height: 400px;
 }
 
 .loading-card,
 .error-card {
-  width: 400px; /* 固定卡片宽度 */
+  width: 400px;
   text-align: center;
   padding: 40px 20px;
   background: rgba(255, 255, 255, 0.95);
@@ -596,7 +721,8 @@ onUnmounted(() => {
   font-size: 16px;
 }
 
-.macos-card {
+/* 详情页容器 */
+.notice-detail-container {
   background: rgba(255, 255, 255, 0.95);
   backdrop-filter: blur(20px);
   border-radius: 16px;
@@ -608,15 +734,16 @@ onUnmounted(() => {
   transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
 }
 
-.macos-card:hover {
+.notice-detail-container:hover {
   transform: translateY(-2px);
   box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
 }
 
-.macos-card-header {
+/* 头部区域 */
+.detail-header {
   display: flex;
+  justify-content: space-between;
   align-items: center;
-  gap: 12px;
   padding: 20px 24px;
   border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   background: linear-gradient(135deg, rgba(255, 255, 255, 0.8) 0%, rgba(248, 249, 250, 0.8) 100%);
@@ -625,19 +752,51 @@ onUnmounted(() => {
   font-size: 16px;
 }
 
-.macos-card-header .el-icon {
-  color: #667eea;
-  font-size: 20px;
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
 }
 
-.macos-card-body {
-  padding: 24px;
-  flex-grow: 1;
-  background: rgba(255, 255, 255, 0.6);
+.header-info {
+  display: flex;
+  flex-direction: column;
+}
+
+.notice-title {
+  font-size: 24px;
+  font-weight: 700;
+  color: #2c3e50;
+  margin: 0 0 8px 0;
+  line-height: 1.2;
+}
+
+.notice-meta {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  font-size: 14px;
+  color: #7f8c8d;
+}
+
+.meta-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.status-tag {
+  border-radius: 8px;
+  font-weight: 500;
+  padding: 4px 12px;
+}
+
+.header-actions {
+  display: flex;
+  gap: 12px;
 }
 
 .back-button {
-  margin-right: 8px;
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
@@ -648,29 +807,122 @@ onUnmounted(() => {
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
 }
 
-.info-section {
-  margin-bottom: 32px;
+/* 主要内容区域 */
+.detail-content {
+  padding: 24px;
+  background: rgba(255, 255, 255, 0.6);
+  flex-grow: 1;
 }
 
-.section-title {
+/* 卡片样式 */
+.info-card,
+.attachments-card {
+  background: rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+  margin-bottom: 24px;
+  border: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.card-header {
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 0 16px 0;
-  padding: 12px 16px;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
   background: linear-gradient(135deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.1) 100%);
-  border-radius: 12px;
   color: #2c3e50;
   font-size: 16px;
   font-weight: 600;
 }
 
-.section-title .el-icon {
-  color: #667eea;
-  font-size: 18px;
+.card-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-.subsection-title {
+.card-header-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-icon {
+  color: #667eea;
+  font-size: 18px;
+  margin-right: 8px;
+}
+
+.card-title {
+  flex: 1;
+}
+
+.attachment-summary {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+  color: #7f8c8d;
+}
+
+.summary-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* 基本信息网格 */
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 20px;
+  padding: 20px;
+}
+
+.info-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.info-item label {
+  font-size: 13px;
+  color: #7f8c8d;
+  font-weight: 500;
+}
+
+.info-value {
+  font-size: 15px;
+  font-weight: 500;
+  color: #2c3e50;
+  word-break: break-all;
+  line-height: 1.4;
+}
+
+.invention-title {
+  font-style: italic;
+  color: #34495e;
+  font-weight: 600;
+}
+
+/* 附件内容 */
+.attachments-content {
+  padding: 20px;
+}
+
+.attachment-section {
+  margin-bottom: 32px;
+}
+
+.attachment-section:last-child {
+  margin-bottom: 0;
+}
+
+.section-subtitle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
   margin: 0 0 16px 0;
   padding: 8px 12px;
   background: rgba(248, 249, 250, 0.8);
@@ -680,91 +932,105 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.macos-descriptions {
-  background: rgba(255, 255, 255, 0.9);
-  border-radius: 12px;
-  overflow: hidden;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.macos-tag {
-  border-radius: 8px;
-  font-weight: 500;
-  padding: 4px 12px;
-}
-
-.attachments-section {
-  margin-top: 32px;
-}
-
-.image-attachments-section {
-  margin-bottom: 24px;
-}
-
-.attachment-images-preview {
+/* 图片画廊 */
+.image-gallery {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 16px;
-  margin-top: 16px;
 }
 
-.image-preview-item {
-  background: rgba(255, 255, 255, 0.9);
+.image-item {
+  position: relative;
+  cursor: pointer;
   border-radius: 12px;
   overflow: hidden;
+  background: rgba(255, 255, 255, 0.9);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
   transition: all 0.3s ease;
 }
 
-.image-preview-item:hover {
+.image-item:hover {
   transform: translateY(-2px);
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
 
+.image-wrapper {
+  position: relative;
+  width: 100%;
+  height: 120px;
+  overflow: hidden;
+}
+
 .preview-image {
   width: 100%;
-  height: 150px;
+  height: 100%;
   object-fit: cover;
-  cursor: pointer;
   transition: transform 0.3s ease;
 }
 
-.preview-image:hover {
+.image-item:hover .preview-image {
   transform: scale(1.05);
+}
+
+.image-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+
+.image-item:hover .image-overlay {
+  opacity: 1;
+}
+
+.preview-icon {
+  font-size: 36px;
+  color: white;
 }
 
 .image-info {
   padding: 12px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(0, 0, 0, 0.6);
+  color: white;
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .filename {
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 500;
-  color: #2c3e50;
-  margin-bottom: 4px;
-  word-break: break-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .file-size {
-  font-size: 12px;
-  color: #7f8c8d;
+  font-size: 11px;
+  font-weight: 400;
+  color: rgba(255, 255, 255, 0.8);
 }
 
-.pdf-attachments-section,
-.other-attachments-section {
-  margin-bottom: 24px;
-}
-
-.pdf-preview-list,
-.other-files-list {
+/* 文件列表 */
+.file-list {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  margin-top: 16px;
 }
 
-.pdf-preview-item,
-.other-file-item {
+.file-item {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -773,15 +1039,14 @@ onUnmounted(() => {
   border-radius: 12px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
   transition: all 0.3s ease;
+  border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
-.pdf-preview-item:hover,
-.other-file-item:hover {
+.file-item:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
 }
 
-.pdf-icon,
 .file-icon {
   width: 48px;
   height: 48px;
@@ -789,26 +1054,53 @@ onUnmounted(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   color: white;
   font-size: 20px;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
 }
 
-.pdf-info,
+.pdf-icon {
+  background: linear-gradient(135deg, #45b649 0%, #3498db 100%);
+}
+
+.other-icon {
+  background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+}
+
 .file-info {
   flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-.pdf-actions,
+.file-info .filename {
+  font-size: 14px;
+  font-weight: 500;
+  color: #2c3e50;
+  word-break: break-all;
+}
+
+.file-info .file-size {
+  font-size: 12px;
+  color: #7f8c8d;
+}
+
 .file-actions {
   display: flex;
   gap: 8px;
 }
 
+/* 空状态 */
 .empty-attachments {
   text-align: center;
   padding: 40px;
   color: #7f8c8d;
+}
+
+.empty-icon {
+  font-size: 60px;
+  color: #bdc3c7;
 }
 
 /* 模态框样式 */
@@ -823,6 +1115,7 @@ onUnmounted(() => {
   background: #f5f7fa;
   border-radius: 8px;
   padding: 20px;
+  min-height: 400px;
 }
 
 .modal-image {
@@ -888,6 +1181,18 @@ onUnmounted(() => {
   box-shadow: 0 6px 20px rgba(102, 126, 234, 0.4);
 }
 
+.el-button--success {
+  background: linear-gradient(135deg, #45b649 0%, #3498db 100%);
+  border: none;
+  color: white;
+  box-shadow: 0 4px 16px rgba(69, 182, 73, 0.3);
+}
+
+.el-button--success:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(69, 182, 73, 0.4);
+}
+
 .el-button--default {
   background: rgba(255, 255, 255, 0.9);
   border: 1px solid rgba(0, 0, 0, 0.1);
@@ -898,5 +1203,91 @@ onUnmounted(() => {
 .el-button--default:hover {
   transform: translateY(-1px);
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+/* 响应式设计 */
+@media (max-width: 1024px) {
+  .info-grid {
+    grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+    gap: 16px;
+  }
+  
+  .image-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 12px;
+  }
+}
+
+@media (max-width: 768px) {
+  .macos-page {
+    padding: 12px;
+  }
+  
+  .detail-header {
+    flex-direction: column;
+    gap: 16px;
+    padding: 16px;
+  }
+  
+  .header-left {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  
+  .header-actions {
+    width: 100%;
+    justify-content: center;
+  }
+  
+  .notice-title {
+    font-size: 20px;
+  }
+  
+  .notice-meta {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  
+  .detail-content {
+    padding: 16px;
+  }
+  
+  .info-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  
+  .image-gallery {
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 8px;
+  }
+  
+  .file-item {
+    padding: 12px;
+  }
+  
+  .file-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .attachment-summary {
+    flex-direction: column;
+    gap: 8px;
+    align-items: flex-start;
+  }
+  
+  .file-actions {
+    flex-direction: column;
+    gap: 4px;
+  }
+  
+  .file-actions .el-button {
+    width: 100%;
+  }
 }
 </style> 

@@ -1,4 +1,4 @@
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onUnmounted } from 'vue'
 import { usePagination } from './usePagination'
 import { useSearch } from './useSearch'
 
@@ -10,7 +10,8 @@ export function useTable(options = {}) {
     defaultSearchForm = {},
     autoLoad = true,
     pageSize = 20,
-    selection = false
+    selection = false,
+    searchCollapsed = false
   } = options
 
   // 使用分页和搜索功能
@@ -22,6 +23,9 @@ export function useTable(options = {}) {
   const loading = ref(false)
   const selectedRows = ref([])
 
+  // 组件销毁状态
+  const isDestroyed = ref(false)
+
   // 排序信息
   const sortInfo = reactive({
     prop: '',
@@ -30,7 +34,7 @@ export function useTable(options = {}) {
 
   // 加载数据
   const loadData = async (params = {}) => {
-    if (!apiService?.getList) return
+    if (!apiService?.getList || isDestroyed.value) return
 
     try {
       loading.value = true
@@ -48,6 +52,9 @@ export function useTable(options = {}) {
       }
 
       const response = await apiService.getList(requestParams)
+      
+      // 检查组件是否已销毁
+      if (isDestroyed.value) return
       
       // 处理响应数据，确保tableData始终是数组
       let data = []
@@ -88,6 +95,9 @@ export function useTable(options = {}) {
         total = 0
       }
       
+      // 再次检查组件是否已销毁
+      if (isDestroyed.value) return
+      
       // 确保data是数组
       tableData.value = Array.isArray(data) ? data : []
       updateTotal(total)
@@ -95,16 +105,21 @@ export function useTable(options = {}) {
       return response
     } catch (error) {
       console.error('加载数据失败:', error)
-      tableData.value = []
-      updateTotal(0)
+      if (!isDestroyed.value) {
+        tableData.value = []
+        updateTotal(0)
+      }
       throw error
     } finally {
-      loading.value = false
+      if (!isDestroyed.value) {
+        loading.value = false
+      }
     }
   }
 
   // 搜索处理
   const onSearch = (searchParams) => {
+    if (isDestroyed.value) return
     Object.assign(searchForm, searchParams)
     resetPagination()
     loadData()
@@ -112,6 +127,7 @@ export function useTable(options = {}) {
 
   // 重置搜索
   const onReset = () => {
+    if (isDestroyed.value) return
     handleReset()
     resetPagination()
     loadData()
@@ -119,17 +135,20 @@ export function useTable(options = {}) {
 
   // 分页处理
   const onPageChange = (page) => {
+    if (isDestroyed.value) return
     handlePageChange(page)
     loadData()
   }
 
   const onSizeChange = (size) => {
+    if (isDestroyed.value) return
     handleSizeChange(size)
     loadData()
   }
 
   // 排序处理
   const onSortChange = ({ prop, order }) => {
+    if (isDestroyed.value) return
     sortInfo.prop = prop
     sortInfo.order = order
     resetPagination()
@@ -138,26 +157,31 @@ export function useTable(options = {}) {
 
   // 选择处理
   const onSelectionChange = (selection) => {
+    if (isDestroyed.value) return
     selectedRows.value = selection
   }
 
   // 行点击处理
   const onRowClick = (row, column, event) => {
+    if (isDestroyed.value) return
     // 可以在这里添加行点击逻辑
   }
 
   // 行双击处理
   const onRowDblClick = (row, column, event) => {
+    if (isDestroyed.value) return
     // 可以在这里添加行双击逻辑
   }
 
   // 刷新数据
   const refresh = () => {
+    if (isDestroyed.value) return
     loadData()
   }
 
   // 重新加载（重置所有状态）
   const reload = () => {
+    if (isDestroyed.value) return
     handleReset()
     resetPagination()
     sortInfo.prop = ''
@@ -194,8 +218,14 @@ export function useTable(options = {}) {
     filters: searchFilters,
     defaultSearchForm,
     showAdvanced: searchFilters.some(filter => filter.advanced),
-    showExport: !!apiService?.export
+    showExport: !!apiService?.export,
+    defaultCollapsed: searchCollapsed
   }))
+
+  // 组件销毁时设置销毁状态
+  onUnmounted(() => {
+    isDestroyed.value = true
+  })
 
   // 自动加载数据
   if (autoLoad) {

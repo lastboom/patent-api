@@ -3,8 +3,10 @@
     :search-placeholder="searchPlaceholder"
     :show-search-input="showSearchInput"
     :default-search-form="defaultSearchForm"
+    :default-collapsed="defaultCollapsed"
     @search="handleSearch"
     @reset="handleReset"
+    @collapse-change="handleCollapseChange"
   >
     <template #filters="{ searchForm }">
       <!-- 动态筛选器 -->
@@ -124,10 +126,14 @@ const props = defineProps({
   showExport: {
     type: Boolean,
     default: false
+  },
+  defaultCollapsed: {
+    type: Boolean,
+    default: false
   }
 })
 
-const emit = defineEmits(['search', 'reset', 'export'])
+const emit = defineEmits(['search', 'reset', 'export', 'collapse-change'])
 
 const showAdvancedFilters = ref(false)
 
@@ -151,5 +157,9 @@ const handleReset = (searchForm) => {
 
 const handleExport = () => {
   emit('export')
+}
+
+const handleCollapseChange = (collapsed) => {
+  emit('collapse-change', collapsed)
 }
 </script> 

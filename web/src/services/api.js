@@ -174,7 +174,7 @@ export const noticeApi = {
   
   // 获取通知书预览数据
   getNoticePreview(id) {
-    return api.get(`/notice/preview?id=${id}`)
+    return api.get(`/notice/preview-new?id=${id}`)
   },
   
   // 批量处理通知书

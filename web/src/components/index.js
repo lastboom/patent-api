@@ -11,6 +11,9 @@ export { default as SmartSearch } from './smart/SmartSearch.vue'
 export { default as SmartTable } from './smart/SmartTable.vue'
 export { default as SmartForm } from './smart/SmartForm.vue'
 
+// 通知书预览组件
+export { default as NoticePreview } from './NoticePreview.vue'
+
 // 页面模板
 export { default as ListPageTemplate } from '../templates/ListPageTemplate.vue'
 export { default as DetailPageTemplate } from '../templates/DetailPageTemplate.vue'
@@ -18,6 +21,7 @@ export { default as FormPageTemplate } from '../templates/FormPageTemplate.vue'
 
 // 组合式函数
 export { usePagination } from '../composables/usePagination'
+export { useNoticePreview } from '../composables/useNoticePreview'
 export { useSearch } from '../composables/useSearch'
-export { useCRUD } from '../composables/useCRUD'
-export { useTable } from '../composables/useTable' 
+export { useTable } from '../composables/useTable'
+export { useCRUD } from '../composables/useCRUD' 

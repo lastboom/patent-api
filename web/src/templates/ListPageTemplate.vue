@@ -32,6 +32,7 @@
         @search="onSearch"
         @reset="onReset"
         @export="onExport"
+        @collapse-change="onSearchCollapseChange"
       />
     </template>
 
@@ -143,6 +144,10 @@ const props = defineProps({
   selection: {
     type: Boolean,
     default: false
+  },
+  searchCollapsed: {
+    type: Boolean,
+    default: false
   }
 })
 
@@ -159,7 +164,8 @@ const emit = defineEmits([
   'size-change',
   'action-click',
   'save-data',
-  'close-dialog'
+  'close-dialog',
+  'search-collapse-change'
 ])
 
 // 使用表格功能
@@ -190,7 +196,8 @@ const {
   searchFilters: props.searchFilters,
   defaultSearchForm: props.defaultSearchForm,
   pageSize: props.pageSize,
-  selection: props.selection
+  selection: props.selection,
+  searchCollapsed: props.searchCollapsed
 })
 
 // 使用CRUD功能
@@ -275,6 +282,11 @@ const onSaveData = async (data) => {
 const onCloseDialog = () => {
   closeDialog()
   emit('close-dialog')
+}
+
+// 处理搜索折叠状态变化
+const onSearchCollapseChange = (collapsed) => {
+  emit('search-collapse-change', collapsed)
 }
 
 // 暴露方法给父组件

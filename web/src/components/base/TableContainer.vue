@@ -18,10 +18,6 @@
     
     <!-- 分页组件 -->
     <div v-if="showPagination" class="macos-pagination">
-      <div class="pagination-info">
-        <span>共 {{ total }} 条记录</span>
-        <span v-if="selectedRows.length > 0">，已选择 {{ selectedRows.length }} 条</span>
-      </div>
       <el-pagination
         :current-page="currentPage"
         :page-size="pageSize"
@@ -32,7 +28,17 @@
         layout="total, sizes, prev, pager, next, jumper"
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
-      />
+      >
+        <!-- 自定义总数显示，包含选择信息 -->
+        <template #total>
+          <span class="pagination-total-info">
+            共 {{ total }} 条记录
+            <span v-if="selectedRows.length > 0" class="selected-info">
+              ，已选择 {{ selectedRows.length }} 条
+            </span>
+          </span>
+        </template>
+      </el-pagination>
     </div>
   </div>
 </template>
@@ -197,7 +203,7 @@ defineExpose({
 
 .macos-pagination {
   display: flex;
-  justify-content: space-between;
+  justify-content: center;
   align-items: center;
   padding: 10px 16px; /* 减少分页器内边距 */
   background: #f8f9fa;
@@ -207,14 +213,16 @@ defineExpose({
   min-height: 44px; /* 设置最小高度 */
 }
 
-.pagination-info {
+/* 自定义分页总数显示样式 */
+.pagination-total-info {
   color: #6b7280;
   font-size: 14px;
   font-weight: 500;
 }
 
-.pagination-info span {
-  margin-right: 8px;
+.pagination-total-info .selected-info {
+  color: #409eff;
+  font-weight: 600;
 }
 
 /* 滚动条样式 */
@@ -247,6 +255,7 @@ defineExpose({
 .macos-pagination :deep(.el-pagination__total) {
   color: #6b7280;
   font-size: 14px;
+  margin-right: 8px;
 }
 
 .macos-pagination :deep(.el-pagination__sizes) {
@@ -262,13 +271,16 @@ defineExpose({
 /* 响应式设计 */
 @media (max-width: 768px) {
   .macos-pagination {
-    flex-direction: column;
-    gap: 12px;
     padding: 12px 16px;
   }
   
-  .pagination-info {
-    order: 2;
+  .pagination-total-info {
+    font-size: 12px;
+  }
+  
+  .pagination-total-info .selected-info {
+    display: block;
+    margin-top: 4px;
   }
 }
 </style> 

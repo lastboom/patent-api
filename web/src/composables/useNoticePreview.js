@@ -35,56 +35,44 @@ export function useNoticePreview() {
   // 从API获取预览数据
   const fetchPreviewData = async (noticeId, noticeData) => {
     try {
-      console.log('📍 fetchPreviewData 开始:', { noticeId, noticeData })
       const response = await noticeApi.getNoticePreview(noticeId)
-      console.log('📍 API响应:', response)
       
       let allFiles = []
       
       // 收集所有文件，包括PDF和其他类型
       if (response.data) {
-        console.log('📍 response.data:', response.data)
-        
         // 处理pdfFiles字段
         if (response.data.pdfFiles && response.data.pdfFiles.length > 0) {
-          console.log('📍 找到pdfFiles:', response.data.pdfFiles)
           allFiles = allFiles.concat(response.data.pdfFiles)
         }
         
         // 处理其他可能的文件字段
         if (response.data.files && response.data.files.length > 0) {
-          console.log('📍 找到files:', response.data.files)
           allFiles = allFiles.concat(response.data.files)
         }
         
         // 处理imageFiles字段
         if (response.data.imageFiles && response.data.imageFiles.length > 0) {
-          console.log('📍 找到imageFiles:', response.data.imageFiles)
           allFiles = allFiles.concat(response.data.imageFiles)
         }
         
         // 处理attachments字段
         if (response.data.attachments && response.data.attachments.length > 0) {
-          console.log('📍 找到attachments:', response.data.attachments)
           allFiles = allFiles.concat(response.data.attachments)
         }
         
         // 如果直接是文件数组
         if (Array.isArray(response.data) && response.data.length > 0) {
-          console.log('📍 response.data是数组:', response.data)
           allFiles = allFiles.concat(response.data)
         }
       }
       
-      console.log('📍 收集到的文件:', allFiles)
-      
       if (allFiles.length > 0) {
         const processedFiles = allFiles.map(file => {
           const filePath = file.path || file.file_path || file.relative_path
-          const fileName = file.name || file.file_name || file.filename
+          // 修复文件名获取逻辑，支持多种字段名
+          const fileName = file.filename || file.file_name || file.name || 'unknown'
           const fileType = file.type || file.file_type || ''
-          
-          console.log('📍 处理文件:', { file, filePath, fileName, fileType })
           
           // 处理文件URL - 对TIF文件添加转换参数
           let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
@@ -108,8 +96,6 @@ export function useNoticePreview() {
             fileUrl += '&convert=png'
           }
           
-          console.log('📍 生成的文件URL:', fileUrl, '文件类型:', ext)
-          
           return {
             name: fileName,
             url: fileUrl,
@@ -125,10 +111,7 @@ export function useNoticePreview() {
           status: noticeData?.status || '待处理',
           files: processedFiles
         }
-        
-        console.log('📍 最终预览数据:', previewData.value)
       } else {
-        console.log('📍 没有找到附件文件')
         ElMessage.warning('该通知书暂无附件文件')
         visible.value = false
       }
@@ -148,7 +131,8 @@ export function useNoticePreview() {
       status: noticeData.status || '待处理',
       files: (noticeData.attachments || []).map(attachment => {
         const filePath = attachment.file_path || attachment.relative_path
-        const fileName = attachment.file_name || attachment.filename
+        // 修复文件名获取逻辑，支持多种字段名
+        const fileName = attachment.filename || attachment.file_name || attachment.name || 'unknown'
         const fileType = attachment.file_type || ''
         
         // 处理文件URL - 对TIF文件添加转换参数
@@ -202,7 +186,8 @@ export function useNoticePreview() {
       status: noticeData.status || '待处理',
       files: attachments.map(attachment => {
         const filePath = attachment.file_path || attachment.relative_path
-        const fileName = attachment.filename || attachment.file_name
+        // 修复文件名获取逻辑，支持多种字段名
+        const fileName = attachment.filename || attachment.file_name || attachment.name || 'unknown'
         const fileType = attachment.file_type || ''
         
         // 如果已经有 previewUrl，直接使用
@@ -286,7 +271,8 @@ export function transformAttachmentData(attachments, noticeData) {
     status: noticeData?.status || '待处理',
     files: attachments.map(attachment => {
       const filePath = attachment.file_path || attachment.relative_path
-      const fileName = attachment.filename || attachment.file_name
+      // 修复文件名获取逻辑，支持多种字段名
+      const fileName = attachment.filename || attachment.file_name || attachment.name || 'unknown'
       const fileType = attachment.file_type || ''
       
       // 如果已经有 previewUrl，直接使用

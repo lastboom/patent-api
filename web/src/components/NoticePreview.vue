@@ -2,11 +2,12 @@
   <el-dialog 
     v-model="dialogVisible" 
     :title="previewData?.noticeTitle || '通知书预览'"
-    :width="'95%'"
-    :top="'2vh'"
+    :width="'90%'"
+    :top="'3vh'"
     :before-close="handleClose"
     class="notice-preview-dialog"
-    destroy-on-close>
+    destroy-on-close
+    :style="{ height: '80vh' }">
     
     <div class="preview-container">
       <!-- 左侧文件列表 - 简化版 -->
@@ -29,9 +30,9 @@
             :class="['file-item', { 'active': currentFileIndex === index }]"
             @click="selectFile(index)">
             <div class="file-icon">
-              <el-icon v-if="isImageFile(file.name)" style="color: #409eff;"><Picture /></el-icon>
-              <el-icon v-else-if="isPdfFile(file.name)" style="color: #67c23a;"><DocumentChecked /></el-icon>
-              <el-icon v-else style="color: #909399;"><Document /></el-icon>
+              <el-icon v-if="isImageFile(file.name, file)"><Picture /></el-icon>
+              <el-icon v-else-if="isPdfFile(file.name, file)"><DocumentChecked /></el-icon>
+              <el-icon v-else><Document /></el-icon>
             </div>
             <div class="file-info">
               <div class="file-name">{{ file.name }}</div>
@@ -66,7 +67,7 @@
 
         <div class="preview-content">
           <!-- 图片预览 -->
-          <div v-if="currentFile && isImageFile(currentFile.name)" class="image-preview">
+          <div v-if="currentFile && isImageFile(currentFile.name, currentFile)" class="image-preview">
             <!-- 图片导航按钮 -->
             <div v-if="imageFiles.length > 1" class="image-nav">
               <button 
@@ -85,56 +86,46 @@
               </button>
             </div>
             
-            <!-- 图片控制工具栏 -->
+            <!-- 图片信息工具栏 -->
             <div class="image-toolbar">
-              <div class="zoom-controls">
-                <button @click="zoomOut" class="zoom-btn" title="缩小 (-)">
-                  <el-icon><Minus /></el-icon>
-                </button>
-                <span class="zoom-level">{{ Math.round(zoomLevel * 100) }}%</span>
-                <button @click="zoomIn" class="zoom-btn" title="放大 (+)">
-                  <el-icon><Plus /></el-icon>
-                </button>
-                <button @click="resetZoom" class="zoom-btn" title="重置 (0)">
-                  <el-icon><Refresh /></el-icon>
-                </button>
-                <button @click="fitToScreen" class="zoom-btn" title="适应屏幕 (F)">
-                  <el-icon><FullScreen /></el-icon>
-                </button>
-              </div>
-              
               <div class="image-info">
                 <div v-if="imageFiles.length > 1" class="image-counter">
                   {{ currentImageIndex + 1 }} / {{ imageFiles.length }}
                 </div>
-                <div v-if="isImageLoaded" class="image-size">
-                  {{ originalImageSize.width }} × {{ originalImageSize.height }}
+                <div v-if="imageLoadStates[currentImageIndex]" class="image-size">
+                  {{ originalImageSize.width }} × {{ originalImageSize.height }} (100%)
                 </div>
               </div>
             </div>
             
-            <!-- 图片容器 -->
-            <div 
-              class="image-container"
-              @mousedown="startDrag"
-              @wheel="handleWheel"
-              ref="imageContainer">
-              <img 
-                :src="getImagePreviewUrl(currentImageFile || currentFile)" 
-                :alt="currentImageFile?.name || currentFile?.name"
-                ref="imageElement"
+            <!-- 图片容器 - 滑动效果 -->
+            <div class="image-container" ref="imageContainer">
+              <div 
+                class="image-slider"
                 :style="{
-                  transform: `scale(${zoomLevel}) translate(${dragOffset.x}px, ${dragOffset.y}px)`,
-                  cursor: isDragging ? 'grabbing' : (zoomLevel > 1 ? 'grab' : 'default')
-                }"
-                @load="onImageLoad"
-                @error="onImageError"
-                @dblclick="handleImageDoubleClick">
-              
-              <!-- 加载中指示器 -->
-              <div v-if="!isImageLoaded" class="image-loading">
-                <el-icon class="loading-icon"><Loading /></el-icon>
-                <span>加载中...</span>
+                  transform: `translateX(-${currentImageIndex * 80}%)`,
+                  width: `${imageFiles.length * 80}%`
+                }">
+                <div 
+                  v-for="(image, index) in imageFiles" 
+                  :key="index"
+                  class="image-slide"
+                  :style="{ width: '80%' }">
+                  <div class="image-slide-container">
+                    <img 
+                      :src="getImagePreviewUrl(image)" 
+                      :alt="image.name"
+                      @load="(event) => onImageLoad(event, index)"
+                      @error="onImageError"
+                      class="slide-image" />
+                      
+                    <!-- 每张图片的独立加载指示器 -->
+                    <div v-if="!imageLoadStates[index]" class="image-loading">
+                      <el-icon class="loading-icon"><Loading /></el-icon>
+                      <span>加载中...</span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
             
@@ -146,7 +137,7 @@
                   :key="index"
                   :class="['thumbnail', { active: currentImageIndex === index }]"
                   @click="selectImage(index)">
-                  <img :src="image.url" :alt="image.name">
+                  <img :src="getImagePreviewUrl(image)" :alt="image.name">
                   <div class="thumbnail-overlay">
                     <span class="thumbnail-number">{{ index + 1 }}</span>
                   </div>
@@ -160,24 +151,15 @@
                 <kbd>←</kbd> <kbd>→</kbd> 切换图片
               </div>
               <div class="shortcut-item">
-                <kbd>+</kbd> <kbd>-</kbd> 缩放
-              </div>
-              <div class="shortcut-item">
-                <kbd>F</kbd> 适应屏幕
-              </div>
-              <div class="shortcut-item">
-                <kbd>0</kbd> 重置
-              </div>
-              <div class="shortcut-item">
                 <kbd>Esc</kbd> 关闭
               </div>
             </div>
           </div>
 
           <!-- PDF预览 - 最大化高度 -->
-          <div v-else-if="currentFile && isPdfFile(currentFile.name)" class="pdf-preview">
+          <div v-else-if="currentFile && isPdfFile(currentFile.name, currentFile)" class="pdf-preview">
             <iframe 
-              :src="currentFile.url" 
+              :src="getImagePreviewUrl(currentFile)" 
               frameborder="0" 
               width="100%" 
               height="100%">
@@ -251,14 +233,11 @@ const dialogVisible = ref(false)
 const currentFileIndex = ref(0)
 const currentImageIndex = ref(0)
 const isFullscreen = ref(false)
-const zoomLevel = ref(1)
-const dragOffset = ref({ x: 0, y: 0 })
-const isDragging = ref(false)
-const dragStart = ref({ x: 0, y: 0 })
 const imageElement = ref(null)
 const imageContainer = ref(null)
 const originalImageSize = ref({ width: 0, height: 0 })
 const isImageLoaded = ref(false)
+const imageLoadStates = ref({}) // 跟踪每张图片的加载状态
 
 // 计算属性
 const currentFile = computed(() => {
@@ -268,7 +247,7 @@ const currentFile = computed(() => {
 
 const imageFiles = computed(() => {
   const files = props.previewData?.files || []
-  const images = files.filter(file => isImageFile(file.name))
+  const images = files.filter(file => isImageFile(file.name, file))
   return images
 })
 
@@ -280,9 +259,9 @@ const fileStats = computed(() => {
   const files = props.previewData?.files || []
   return {
     total: files.length,
-    images: files.filter(f => isImageFile(f.name)).length,
-    pdfs: files.filter(f => isPdfFile(f.name)).length,
-    others: files.filter(f => !isImageFile(f.name) && !isPdfFile(f.name)).length
+    images: files.filter(f => isImageFile(f.name, f)).length,
+    pdfs: files.filter(f => isPdfFile(f.name, f)).length,
+    others: files.filter(f => !isImageFile(f.name, f) && !isPdfFile(f.name, f)).length
   }
 })
 
@@ -303,7 +282,7 @@ watch(dialogVisible, (newValue) => {
 
 // 监听文件选择变化
 watch(currentFileIndex, (newIndex) => {
-  if (currentFile.value && isImageFile(currentFile.value.name)) {
+  if (currentFile.value && isImageFile(currentFile.value.name, currentFile.value)) {
     // 找到当前文件在图片列表中的索引
     const imageIndex = imageFiles.value.findIndex(img => img.name === currentFile.value.name)
     if (imageIndex !== -1) {
@@ -314,26 +293,45 @@ watch(currentFileIndex, (newIndex) => {
 })
 
 // 监听图片变化
-watch(currentImageIndex, () => {
-  resetImageView()
-  isImageLoaded.value = false
+watch(currentImageIndex, (newIndex) => {
+  // 如果当前图片已经加载完成，更新全局加载状态
+  if (imageLoadStates.value[newIndex]) {
+    isImageLoaded.value = true
+  } else {
+    isImageLoaded.value = false
+  }
 })
 
 // 重置图片视图
 const resetImageView = () => {
-  zoomLevel.value = 1
-  dragOffset.value = { x: 0, y: 0 }
-  isDragging.value = false
+  // 只更新当前图片的加载状态，不重置所有图片的加载状态
+  if (imageLoadStates.value[currentImageIndex.value]) {
+    isImageLoaded.value = true
+  } else {
+    isImageLoaded.value = false
+  }
 }
 
 // 初始化图片预览
 const initializeImagePreview = () => {
-  if (currentFile.value && isImageFile(currentFile.value.name)) {
+  if (currentFile.value && isImageFile(currentFile.value.name, currentFile.value)) {
     const imageIndex = imageFiles.value.findIndex(img => img.name === currentFile.value.name)
     if (imageIndex !== -1) {
       currentImageIndex.value = imageIndex
     }
   }
+  
+  // 只有在新的预览数据时才重置加载状态，否则保持现有状态
+  const shouldResetStates = Object.keys(imageLoadStates.value).length === 0 || 
+                           imageFiles.value.length !== Object.keys(imageLoadStates.value).length
+  
+  if (shouldResetStates) {
+    // 初始化图片加载状态
+    imageFiles.value.forEach((file, index) => {
+      imageLoadStates.value[index] = false
+    })
+  }
+  
   resetImageView()
   preloadImages()
 }
@@ -376,87 +374,7 @@ const nextImage = () => {
   }
 }
 
-// 缩放控制
-const zoomIn = () => {
-  zoomLevel.value = Math.min(zoomLevel.value * 1.25, 5) // 增加最大缩放倍数
-}
-
-const zoomOut = () => {
-  zoomLevel.value = Math.max(zoomLevel.value / 1.25, 0.25) // 减少最小缩放倍数
-}
-
-const resetZoom = () => {
-  zoomLevel.value = 1
-  dragOffset.value = { x: 0, y: 0 }
-  isDragging.value = false
-}
-
-// 适应屏幕大小
-const fitToScreen = () => {
-  if (!imageContainer.value || !isImageLoaded.value) return
-  
-  const containerWidth = imageContainer.value.clientWidth
-  const containerHeight = imageContainer.value.clientHeight
-  const imageWidth = originalImageSize.value.width
-  const imageHeight = originalImageSize.value.height
-  
-  const scaleX = containerWidth / imageWidth
-  const scaleY = containerHeight / imageHeight
-  const scale = Math.min(scaleX, scaleY, 1) // 不超过100%
-  
-  zoomLevel.value = scale
-  dragOffset.value = { x: 0, y: 0 }
-}
-
-// 增强的滚轮缩放
-const handleWheel = (event) => {
-  event.preventDefault()
-  const delta = event.deltaY
-  const zoomSpeed = 0.1
-  
-  if (delta < 0) {
-    zoomLevel.value = Math.min(zoomLevel.value + zoomSpeed, 5)
-  } else {
-    zoomLevel.value = Math.max(zoomLevel.value - zoomSpeed, 0.25)
-  }
-}
-
-// 增强的拖拽功能
-const startDrag = (event) => {
-  if (zoomLevel.value <= 1) return // 只有放大时才能拖拽
-  
-  event.preventDefault()
-  isDragging.value = true
-  dragStart.value = {
-    x: event.clientX - dragOffset.value.x,
-    y: event.clientY - dragOffset.value.y
-  }
-  
-  const handleMouseMove = (e) => {
-    if (!isDragging.value) return
-    
-    const newX = e.clientX - dragStart.value.x
-    const newY = e.clientY - dragStart.value.y
-    
-    // 限制拖拽范围
-    const maxOffset = 200 * zoomLevel.value
-    dragOffset.value = {
-      x: Math.max(-maxOffset, Math.min(maxOffset, newX)),
-      y: Math.max(-maxOffset, Math.min(maxOffset, newY))
-    }
-  }
-  
-  const handleMouseUp = () => {
-    isDragging.value = false
-    document.removeEventListener('mousemove', handleMouseMove)
-    document.removeEventListener('mouseup', handleMouseUp)
-  }
-  
-  document.addEventListener('mousemove', handleMouseMove)
-  document.addEventListener('mouseup', handleMouseUp)
-}
-
-// 增强的键盘控制
+// 简化的键盘控制
 const handleKeyDown = (event) => {
   if (!dialogVisible.value) return
   
@@ -473,24 +391,6 @@ const handleKeyDown = (event) => {
         nextImage()
       }
       break
-    case '+':
-    case '=':
-      event.preventDefault()
-      zoomIn()
-      break
-    case '-':
-      event.preventDefault()
-      zoomOut()
-      break
-    case '0':
-      event.preventDefault()
-      resetZoom()
-      break
-    case 'f':
-    case 'F':
-      event.preventDefault()
-      fitToScreen()
-      break
     case 'Escape':
       event.preventDefault()
       handleClose()
@@ -504,13 +404,7 @@ const downloadCurrentFile = () => {
     return
   }
   
-  const link = document.createElement('a')
-  link.href = currentFile.value.url
-  link.download = currentFile.value.name
-  link.target = '_blank'
-  document.body.appendChild(link)
-  link.click()
-  document.body.removeChild(link)
+  downloadFile(currentFile.value)
 }
 
 const downloadAll = () => {
@@ -522,7 +416,23 @@ const downloadAll = () => {
   
   files.forEach(file => {
     const link = document.createElement('a')
-    link.href = file.url
+    
+    // 对于下载，需要构建带有disposition=attachment参数的URL
+    let downloadUrl = ''
+    if (file.url && file.url.includes('/api/notice/file/')) {
+      // 如果是预览URL，转换为下载URL
+      downloadUrl = file.url.replace(/(&convert=png)?$/, '&disposition=attachment')
+    } else {
+      // 如果有路径信息，构建下载URL
+      const filePath = file.file_path || file.relative_path || file.path
+      if (filePath) {
+        downloadUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}&disposition=attachment`
+      } else {
+        downloadUrl = getImagePreviewUrl(file)
+      }
+    }
+    
+    link.href = downloadUrl
     link.download = file.name
     link.target = '_blank'
     document.body.appendChild(link)
@@ -548,13 +458,106 @@ const toggleFullscreen = () => {
   }
 }
 
-// 文件类型判断
-const isImageFile = (filename) => {
-  return /\.(jpg|jpeg|png|gif|bmp|webp|svg|tif|tiff)$/i.test(filename)
+// 获取图片预览URL
+const getImagePreviewUrl = (file) => {
+  if (!file) return ''
+  
+  // 如果有previewUrl属性，直接使用
+  if (file.previewUrl) {
+    return file.previewUrl
+  }
+  
+  // 如果有url属性，直接使用（useNoticePreview.js已经处理了TIF转换）
+  if (file.url) {
+    return file.url
+  }
+  
+  // 如果有路径信息，构建URL
+  const filePath = file.file_path || file.relative_path || file.path
+  if (filePath) {
+    const filename = file.name || file.filename || ''
+    const baseUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+    
+    // 对于TIF文件，添加转换参数
+    if (/\.(tif|tiff)$/i.test(filename)) {
+      return `${baseUrl}&convert=png`
+    }
+    
+    return baseUrl
+  }
+  
+  return ''
 }
 
-const isPdfFile = (filename) => {
-  return /\.pdf$/i.test(filename)
+// 文件类型判断
+const isImageFile = (filename, fileData = null) => {
+  if (!filename && !fileData) {
+    return false
+  }
+  
+  // 方法1: 检查文件名扩展名
+  if (filename && typeof filename === 'string') {
+    const result = /\.(jpg|jpeg|png|gif|bmp|webp|svg|tif|tiff)$/i.test(filename)
+    if (result) {
+      return true
+    }
+  }
+  
+  // 方法2: 检查文件数据对象
+  if (fileData) {
+    // 检查type字段
+    if (fileData.type === 'IMAGE') {
+      return true
+    }
+    
+    // 检查URL路径中的扩展名
+    if (fileData.url && typeof fileData.url === 'string') {
+      const urlMatch = fileData.url.match(/\.([a-zA-Z0-9]+)(?:[?&#]|$)/)
+      if (urlMatch) {
+        const ext = urlMatch[1].toLowerCase()
+        if (['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'tif', 'tiff'].includes(ext)) {
+          return true
+        }
+      }
+    }
+  }
+  
+  return false
+}
+
+const isPdfFile = (filename, fileData = null) => {
+  if (!filename && !fileData) {
+    return false
+  }
+  
+  // 方法1: 检查文件名扩展名
+  if (filename && typeof filename === 'string') {
+    const result = /\.pdf$/i.test(filename)
+    if (result) {
+      return true
+    }
+  }
+  
+  // 方法2: 检查文件数据对象
+  if (fileData) {
+    // 检查type字段
+    if (fileData.type === 'PDF') {
+      return true
+    }
+    
+    // 检查URL路径中的扩展名
+    if (fileData.url && typeof fileData.url === 'string') {
+      const urlMatch = fileData.url.match(/\.([a-zA-Z0-9]+)(?:[?&#]|$)/)
+      if (urlMatch) {
+        const ext = urlMatch[1].toLowerCase()
+        if (ext === 'pdf') {
+          return true
+        }
+      }
+    }
+  }
+  
+  return false
 }
 
 // 格式化文件大小
@@ -570,12 +573,18 @@ const formatFileSize = (size) => {
 }
 
 // 图片加载事件
-const onImageLoad = (event) => {
-  isImageLoaded.value = true
-  const img = event.target
-  originalImageSize.value = {
-    width: img.naturalWidth,
-    height: img.naturalHeight
+const onImageLoad = (event, index) => {
+  // 更新当前图片的加载状态
+  imageLoadStates.value[index] = true
+  
+  // 如果是当前显示的图片，更新尺寸信息
+  if (index === currentImageIndex.value) {
+    isImageLoaded.value = true
+    const img = event.target
+    originalImageSize.value = {
+      width: img.naturalWidth,
+      height: img.naturalHeight
+    }
   }
 }
 
@@ -594,14 +603,30 @@ const onImageError = (event) => {
 const preloadImages = () => {
   imageFiles.value.forEach(file => {
     const img = new Image()
-    img.src = file.url
+    img.src = getImagePreviewUrl(file)
   })
 }
 
 // 下载文件
 const downloadFile = (file) => {
   const link = document.createElement('a')
-  link.href = file.url
+  
+  // 对于下载，需要构建带有disposition=attachment参数的URL
+  let downloadUrl = ''
+  if (file.url && file.url.includes('/api/notice/file/')) {
+    // 如果是预览URL，转换为下载URL
+    downloadUrl = file.url.replace(/(&convert=png)?$/, '&disposition=attachment')
+  } else {
+    // 如果有路径信息，构建下载URL
+    const filePath = file.file_path || file.relative_path || file.path
+    if (filePath) {
+      downloadUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}&disposition=attachment`
+    } else {
+      downloadUrl = getImagePreviewUrl(file)
+    }
+  }
+  
+  link.href = downloadUrl
   link.download = file.name
   link.target = '_blank'
   document.body.appendChild(link)
@@ -635,15 +660,6 @@ const getFileIcon = (filename) => {
   }
 }
 
-// 双击切换缩放
-const handleImageDoubleClick = () => {
-  if (zoomLevel.value === 1) {
-    zoomLevel.value = 2
-  } else {
-    resetZoom()
-  }
-}
-
 // 挂载时添加键盘事件监听
 onMounted(() => {
   document.addEventListener('keydown', handleKeyDown)
@@ -657,15 +673,32 @@ onUnmounted(() => {
 <style scoped>
 .notice-preview-dialog {
   --preview-bg: #f8f9fa;
-  --sidebar-width: 280px;
+  --sidebar-width: 220px;
   --border-color: #e1e5e9;
   --text-primary: #2c3e50;
   --text-secondary: #6c757d;
 }
 
+.notice-preview-dialog :deep(.el-dialog) {
+  height: 80vh;
+  margin-top: 3vh !important;
+  margin-bottom: 3vh !important;
+  display: flex;
+  flex-direction: column;
+}
+
+.notice-preview-dialog :deep(.el-dialog__header) {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+}
+
 .notice-preview-dialog :deep(.el-dialog__body) {
   padding: 0;
-  height: 90vh;
+  flex: 1;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .preview-container {
@@ -681,6 +714,7 @@ onUnmounted(() => {
   border-right: 1px solid var(--border-color);
   display: flex;
   flex-direction: column;
+  max-height: calc(80vh - 50px);
 }
 
 .file-header {
@@ -701,6 +735,7 @@ onUnmounted(() => {
   flex: 1;
   overflow-y: auto;
   padding: 8px;
+  max-height: calc(100vh - 200px);
 }
 
 .file-item {
@@ -753,6 +788,7 @@ onUnmounted(() => {
   flex-direction: column;
   background: white;
   min-height: 0; /* 允许flex子元素缩小 */
+  max-height: calc(80vh - 50px);
 }
 
 .preview-toolbar {
@@ -842,46 +878,8 @@ onUnmounted(() => {
   padding: 8px 12px;
   display: flex;
   align-items: center;
-  gap: 16px;
   color: white;
   font-size: 14px;
-}
-
-.zoom-controls {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.zoom-btn {
-  background: rgba(255, 255, 255, 0.2);
-  border: none;
-  border-radius: 6px;
-  padding: 6px 8px;
-  color: white;
-  cursor: pointer;
-  transition: all 0.2s;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 32px;
-  height: 32px;
-}
-
-.zoom-btn:hover {
-  background: rgba(255, 255, 255, 0.3);
-}
-
-.zoom-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.zoom-level {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.9);
-  min-width: 40px;
-  text-align: center;
 }
 
 /* 图片导航按钮 */
@@ -929,28 +927,19 @@ onUnmounted(() => {
   transform: none;
 }
 
+.image-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+
 .image-counter {
   color: white;
   font-size: 14px;
   background: rgba(255, 255, 255, 0.1);
   padding: 4px 8px;
   border-radius: 12px;
-}
-
-.image-info {
-  position: absolute;
-  bottom: 20px;
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 10;
-  background: rgba(0, 0, 0, 0.7);
-  border-radius: 12px;
-  padding: 4px 12px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: white;
-  font-size: 12px;
 }
 
 .image-size {
@@ -969,6 +958,10 @@ onUnmounted(() => {
   align-items: center;
   color: #666;
   font-size: 14px;
+  background: rgba(255, 255, 255, 0.9);
+  padding: 20px;
+  border-radius: 8px;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1);
 }
 
 .loading-icon {
@@ -1002,12 +995,43 @@ onUnmounted(() => {
   background: #f8f9fa;
 }
 
-.image-container img {
+/* 滑动容器 */
+.image-slider {
+  height: 100%;
+  display: flex;
+  transition: transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.image-slide {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.image-slide-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px;
+  box-sizing: border-box;
+  overflow: hidden;
+}
+
+.slide-image {
   max-width: 100%;
   max-height: 100%;
   object-fit: contain;
-  transition: transform 0.3s ease;
+  transition: opacity 0.3s ease;
   user-select: none;
+  width: auto;
+  height: auto;
+  min-width: 90%;
+  min-height: 90%;
 }
 
 /* 缩略图导航 */
@@ -1167,7 +1191,7 @@ onUnmounted(() => {
 /* 响应式设计 */
 @media (max-width: 768px) {
   .notice-preview-dialog {
-    --sidebar-width: 250px;
+    --sidebar-width: 180px;
   }
   
   .preview-container {
@@ -1176,7 +1200,7 @@ onUnmounted(() => {
   
   .file-sidebar {
     width: 100%;
-    height: 200px;
+    height: 150px;
     border-right: none;
     border-bottom: 1px solid var(--border-color);
   }
@@ -1187,7 +1211,7 @@ onUnmounted(() => {
   }
   
   .file-item {
-    min-width: 200px;
+    min-width: 160px;
   }
   
   .image-nav {

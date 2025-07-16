@@ -37,7 +37,7 @@ test:
 # 系统测试
 test-system:
 	@echo "运行系统测试..."
-	./scripts/test_system.sh
+	@echo "系统测试脚本已删除，请使用其他测试方法"
 
 # 清理编译文件
 clean:

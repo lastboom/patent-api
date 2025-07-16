@@ -194,56 +194,29 @@ func SetupRoutes(noticeController *controller.NoticeController) {
 	http.HandleFunc("/api/notice-reminder/rules/by-priority", middleware.CORSMiddleware(noticeReminderController.GetRulesByPriority))
 
 	// 统一提醒规则管理接口 - 使用精确匹配避免路由冲突
-	http.HandleFunc("/api/unified-reminders/rules/init", middleware.CORSMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/unified-reminders/rules/init" {
-			unifiedReminderController.InitializeDefaultRules(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	}))
-	http.HandleFunc("/api/unified-reminders/rules/active", middleware.CORSMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/unified-reminders/rules/active" {
-			unifiedReminderController.GetActiveRules(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	}))
-	http.HandleFunc("/api/unified-reminders/rules/type/", middleware.CORSMiddleware(unifiedReminderController.GetRulesByType))
-	http.HandleFunc("/api/unified-reminders/rules/create", middleware.CORSMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/unified-reminders/rules/create" {
-			unifiedReminderController.CreateRule(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	}))
+	// 1. 精确匹配的规则接口（放在前面）
+	http.HandleFunc("/api/unified-reminders/rules", middleware.CORSMiddleware(unifiedReminderController.GetAllRules))
+	http.HandleFunc("/api/unified-reminders/rules/create", middleware.CORSMiddleware(unifiedReminderController.CreateRule))
+	http.HandleFunc("/api/unified-reminders/rules/init", middleware.CORSMiddleware(unifiedReminderController.InitializeDefaultRules))
+	http.HandleFunc("/api/unified-reminders/rules/active", middleware.CORSMiddleware(unifiedReminderController.GetActiveRules))
+
+	// 2. 带参数的规则接口（放在后面）
 	http.HandleFunc("/api/unified-reminders/rules/update/", middleware.CORSMiddleware(unifiedReminderController.UpdateRule))
 	http.HandleFunc("/api/unified-reminders/rules/delete/", middleware.CORSMiddleware(unifiedReminderController.DeleteRule))
+	http.HandleFunc("/api/unified-reminders/rules/type/", middleware.CORSMiddleware(unifiedReminderController.GetRulesByType))
 	http.HandleFunc("/api/unified-reminders/rules/", middleware.CORSMiddleware(unifiedReminderController.GetRuleByID))
-	http.HandleFunc("/api/unified-reminders/rules", middleware.CORSMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/unified-reminders/rules" {
-			unifiedReminderController.GetAllRules(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	}))
 
 	// 统一提醒系统接口
 	// 1. 精确匹配列表
-	http.HandleFunc("/api/unified-reminders", middleware.CORSMiddleware(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/api/unified-reminders" {
-			unifiedReminderController.GetReminderList(w, r)
-		} else {
-			http.NotFound(w, r)
-		}
-	}))
-	// 2. 兜底匹配详情、ID等
-	http.HandleFunc("/api/unified-reminders/", middleware.CORSMiddleware(unifiedReminderController.GetReminderByID))
+	http.HandleFunc("/api/unified-reminders", middleware.CORSMiddleware(unifiedReminderController.GetReminderList))
+	// 2. 带参数的提醒接口（放在后面）
 	http.HandleFunc("/api/unified-reminders/generate/fee", middleware.CORSMiddleware(unifiedReminderController.GenerateFeeReminders))
 	http.HandleFunc("/api/unified-reminders/generate/notice", middleware.CORSMiddleware(unifiedReminderController.GenerateNoticeReminders))
 	http.HandleFunc("/api/unified-reminders/process", middleware.CORSMiddleware(unifiedReminderController.ProcessPendingReminders))
-	http.HandleFunc("/api/unified-reminders/shenqingbh/", middleware.CORSMiddleware(unifiedReminderController.GetRemindersByShenqingbh))
 	http.HandleFunc("/api/unified-reminders/create", middleware.CORSMiddleware(unifiedReminderController.CreateReminder))
+	http.HandleFunc("/api/unified-reminders/shenqingbh/", middleware.CORSMiddleware(unifiedReminderController.GetRemindersByShenqingbh))
 	http.HandleFunc("/api/unified-reminders/update/", middleware.CORSMiddleware(unifiedReminderController.UpdateReminderStatus))
 	http.HandleFunc("/api/unified-reminders/delete/", middleware.CORSMiddleware(unifiedReminderController.DeleteReminder))
+	http.HandleFunc("/api/unified-reminders/", middleware.CORSMiddleware(unifiedReminderController.GetReminderByID))
 
 }

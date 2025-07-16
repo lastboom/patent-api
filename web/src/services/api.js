@@ -433,6 +433,11 @@ export const feeScheduleApi = {
     return this.getFeeSchedules(params)
   },
   
+  // 获取规整后的缴费计划列表
+  getConsolidatedFeeSchedules(params = {}) {
+    return api.get('/fee-schedule/consolidated-list', { params })
+  },
+  
   // 获取缴费计划详情
   getFeeSchedule(id) {
     return api.get(`/fee-schedule/detail?id=${id}`)
@@ -451,6 +456,16 @@ export const feeScheduleApi = {
   // 删除缴费计划
   deleteFeeSchedule(params) {
     return api.delete('/fee-schedule/delete', { params })
+  },
+  
+  // 专利费用规整
+  consolidatePatentFees() {
+    return api.post('/fee-schedule/consolidate')
+  },
+  
+  // 立即缴费
+  payFeeImmediately(data) {
+    return api.post('/fee-schedule/pay-immediately', data)
   },
   
   // 按申请号查询

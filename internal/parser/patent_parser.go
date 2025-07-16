@@ -594,6 +594,18 @@ func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listX
 		UpdatedAt:         now,
 	}
 
+	// 如果是专利，自动设置提醒类型和提醒日期
+	if p.isPatentNotice(notice) {
+		// 设置提醒类型
+		notice.ReminderType = "缴费"
+		// 计算提醒日期（如申请日+1个月-提前天数，这里假设提前15天）
+		if notice.SHENQINGR != nil {
+			reminderDays := 15
+			reminderDate := notice.SHENQINGR.AddDate(0, 1, -reminderDays)
+			notice.ReminderDate = &reminderDate
+		}
+	}
+
 	// 处理通知书记录
 	if err := p.handleNoticeUpsert(notice); err != nil {
 		return fmt.Errorf("保存通知书失败: %v", err)
@@ -998,6 +1010,18 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 		UpdatedAt:         now,
 	}
 
+	// 如果是专利，自动设置提醒类型和提醒日期
+	if p.isPatentNotice(notice) {
+		// 设置提醒类型
+		notice.ReminderType = "缴费"
+		// 计算提醒日期（如申请日+1个月-提前天数，这里假设提前15天）
+		if notice.SHENQINGR != nil {
+			reminderDays := 15
+			reminderDate := notice.SHENQINGR.AddDate(0, 1, -reminderDays)
+			notice.ReminderDate = &reminderDate
+		}
+	}
+
 	// 处理通知书记录
 	if err := p.handleNoticeUpsert(notice); err != nil {
 		return fmt.Errorf("保存通知书失败: %v", err)
@@ -1017,6 +1041,18 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 	// 扫描并保存附件
 	if err := p.scanAndSaveAttachments(listData.Tongzhisid, listData.TongzhiInfo.Shuxingxx.Tongzhisbm); err != nil {
 		log.Printf("⚠️  附件扫描失败 (通知书ID: %s): %v", listData.Tongzhisid, err)
+	}
+
+	// 自动创建费用计划（如果是专利相关通知书）
+	if err := p.createFeeScheduleIfPatent(notice); err != nil {
+		log.Printf("⚠️ 创建费用计划失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
+	// 更新通知书的距离缴费日天数
+	if err := p.updateNoticeNextFeeDueDays(notice); err != nil {
+		log.Printf("⚠️ 更新通知书缴费日天数失败: %v", err)
+		// 不影响主流程，只记录错误
 	}
 
 	return nil
@@ -1392,6 +1428,18 @@ func (p *PatentParser) insertNewNotice(notice *model.PatentNotice) error {
 		// 不影响主流程，只记录错误
 	}
 
+	// 自动创建费用计划（如果是专利相关通知书）
+	if err := p.createFeeScheduleIfPatent(notice); err != nil {
+		log.Printf("⚠️ 创建费用计划失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
+	// 更新通知书的距离缴费日天数
+	if err := p.updateNoticeNextFeeDueDays(notice); err != nil {
+		log.Printf("⚠️ 更新通知书缴费日天数失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
 	return nil
 }
 
@@ -1642,188 +1690,142 @@ func (p *PatentParser) calculatePatentCertificateReminder(applicationDate time.T
 
 // createFeeReminderIfNeeded 如果需要，创建缴费提醒记录
 func (p *PatentParser) createFeeReminderIfNeeded(notice *model.PatentNotice) error {
-	// 检查是否有申请日期和费用提醒日期
-	if notice.SHENQINGR == nil || notice.ReminderDate == nil {
-		log.Printf("⏭️ 跳过创建缴费提醒：申请日期或费用提醒日期为空")
-		return nil
+	// 检查是否有申请日期
+	if notice.SHENQINGR == nil {
+		return nil // 没有申请日期，跳过
 	}
 
 	// 检查费用提醒日期是否在1年内
-	now := time.Now()
-	oneYearLater := now.AddDate(1, 0, 0)
-
-	if notice.ReminderDate.After(oneYearLater) {
-		log.Printf("⏭️ 跳过创建缴费提醒：费用提醒日期超过1年 (%s)", notice.ReminderDate.Format("2006-01-02"))
-		return nil
+	if notice.ReminderDate != nil {
+		oneYearLater := time.Now().AddDate(1, 0, 0)
+		if notice.ReminderDate.After(oneYearLater) {
+			return nil // 提醒日期超过1年，跳过
+		}
 	}
 
-	// 检查是否已存在缴费提醒记录
-	var existingReminder model.FeeReminder
-	err := p.db.Where("shenqingbh = ? AND reminder_type = ?", notice.SHENQINGBH, "email").First(&existingReminder).Error
-	if err == nil {
-		log.Printf("⏭️ 跳过创建缴费提醒：已存在记录 (ID: %d)", existingReminder.ID)
+	// 检查是否有提醒日期
+	if notice.ReminderDate == nil {
+		log.Printf("⚠️  没有提醒日期，跳过创建缴费提醒: %s", notice.SHENQINGBH)
 		return nil
 	}
-
-	// 直接使用通知书的提醒日期，不再重复计算
-	reminderDate := *notice.ReminderDate
 
 	// 创建缴费提醒记录
-	feeReminder := model.FeeReminder{
-		SHENQINGBH:      notice.SHENQINGBH,
-		ReminderType:    "email", // 默认邮件提醒
-		ReminderDate:    reminderDate,
-		IsSent:          false,
-		ReminderContent: fmt.Sprintf("您的专利申请 %s (%s) 的费用提醒时间即将到期，请及时处理。", notice.SHENQINGBH, notice.FAMINGMC),
+	feeReminder := &model.FeeReminder{
+		SHENQINGBH:   notice.SHENQINGBH,
+		ReminderType: notice.ReminderType,
+		ReminderDate: *notice.ReminderDate,
+		IsSent:       false,
+		CreatedAt:    time.Now(),
+		UpdatedAt:    time.Now(),
+	}
+
+	// 检查是否已存在相同的提醒记录
+	var existing model.FeeReminder
+	result := p.db.Where("shenqingbh = ? AND reminder_type = ? AND reminder_date = ?",
+		notice.SHENQINGBH, notice.ReminderType, *notice.ReminderDate).First(&existing)
+
+	if result.Error == gorm.ErrRecordNotFound {
+		// 插入新记录
+		if err := p.db.Create(feeReminder).Error; err != nil {
+			return fmt.Errorf("创建缴费提醒记录失败: %v", err)
+		}
+		log.Printf("✅ 创建缴费提醒记录: %s, 类型: %s, 日期: %s",
+			notice.SHENQINGBH, notice.ReminderType, notice.ReminderDate.Format("2006-01-02"))
+	}
+
+	return nil
+}
+
+// createFeeScheduleIfPatent 如果是专利，创建费用计划
+func (p *PatentParser) createFeeScheduleIfPatent(notice *model.PatentNotice) error {
+	// 检查是否是专利相关通知书
+	if !p.isPatentNotice(notice) {
+		return nil // 不是专利通知书，跳过
+	}
+
+	// 检查是否有申请编号和申请日期
+	if notice.SHENQINGBH == "" || notice.SHENQINGR == nil {
+		log.Printf("⚠️  缺少申请编号或申请日期，跳过创建费用计划: %s", notice.SHENQINGBH)
+		return nil
+	}
+
+	// 检查是否已存在费用计划
+	var existingSchedule model.PatentFeeSchedule
+	result := p.db.Where("shenqingbh = ?", notice.SHENQINGBH).First(&existingSchedule)
+	if result.Error == nil {
+		log.Printf("⏭️  费用计划已存在，跳过创建: %s", notice.SHENQINGBH)
+		return nil
+	}
+
+	// 确定专利类型
+	patentType := p.determinePatentType(notice.SHENQINGBH, notice.TONGZHISMC)
+
+	// 计算首年度和最后年度
+	firstYear, lastYear := p.calculateFeeYears(patentType)
+
+	// 计算到期日期（专利保护期限）
+	expiryDate := p.calculateExpiryDate(*notice.SHENQINGR, patentType)
+
+	// 创建费用计划
+	feeSchedule := &model.PatentFeeSchedule{
+		SHENQINGBH:         notice.SHENQINGBH,
+		PatentType:         model.PatentType(patentType),
+		ApplicationDate:    *notice.SHENQINGR,
+		FirstAnnualFeeYear: firstYear,
+		LastFeeYear:        lastYear,
+		ExpiryDate:         expiryDate,
+		IsActive:           true,
+		// 初始化时间字段，避免空指针
+		FirstFeeDueDate: time.Time{},
+		LastFeeDueDate:  time.Time{},
+		NextFeeDueDate:  time.Time{},
+		NextFeeYear:     0,
+		NextFeeAmount:   0.0,
+		TotalFeeAmount:  0.0,
+		PaidFeeAmount:   0.0,
+		PaymentStatus:   "pending",
 		CreatedAt:       time.Now(),
 		UpdatedAt:       time.Now(),
 	}
 
-	if err := p.db.Create(&feeReminder).Error; err != nil {
-		return fmt.Errorf("创建缴费提醒记录失败: %v", err)
+	// 保存到数据库
+	if err := p.db.Create(feeSchedule).Error; err != nil {
+		return fmt.Errorf("创建费用计划失败: %v", err)
 	}
 
-	log.Printf("✅ 成功创建缴费提醒记录 ID: %d, 申请号: %s, 提醒时间: %s",
-		feeReminder.ID, feeReminder.SHENQINGBH, feeReminder.ReminderDate.Format("2006-01-02"))
+	log.Printf("✅ 创建费用计划成功: %s, 类型: %s, 首年度: %d, 最后年度: %d",
+		notice.SHENQINGBH, patentType, firstYear, lastYear)
 
-	return nil
-}
-
-// BatchUpdateFeeReminderDates 批量更新费用提醒日期
-func (p *PatentParser) BatchUpdateFeeReminderDates() error {
-	log.Printf("🔄 开始批量更新费用提醒日期...")
-
-	// 查询所有通知书
-	var notices []model.PatentNotice
-	if err := p.db.Find(&notices).Error; err != nil {
-		return fmt.Errorf("查询通知书失败: %v", err)
-	}
-
-	successCount := 0
-	errorCount := 0
-
-	for _, notice := range notices {
-		var reminderDate *time.Time
-		var reminderType string
-
-		// 判断类型
-		if p.isPatentCertificate(&notice) {
-			reminderDate = p.calculatePatentCertificateReminder(*notice.SHENQINGR)
-			reminderType = "缴费"
-		} else if isReplyNotice(notice.TONGZHISMC) {
-			// 答复类通知书
-			if notice.DAFURQ != nil {
-				reminderDate = notice.DAFURQ
-			}
-			reminderType = "答复"
-		} else {
-			reminderDate = nil
-			reminderType = ""
-		}
-
-		// 更新数据库
-		err := p.db.Model(&model.PatentNotice{}).
-			Where("id = ?", notice.ID).
-			Updates(map[string]interface{}{
-				"reminder_date": reminderDate,
-				"reminder_type": reminderType,
-				"updated_at":    time.Now(),
-			}).Error
-		if err != nil {
-			log.Printf("⚠️  更新提醒信息失败 (ID: %d): %v", notice.ID, err)
-			errorCount++
-			continue
-		}
-
-		// 更新或创建缴费提醒记录
-		if err := p.updateFeeReminderRecord(notice.SHENQINGBH, reminderDate, reminderType); err != nil {
-			log.Printf("⚠️  更新缴费提醒记录失败 (申请号: %s): %v", notice.SHENQINGBH, err)
-			errorCount++
-		} else {
-			successCount++
-		}
-	}
-
-	log.Printf("✅ 批量更新完成 - 成功: %d, 失败: %d", successCount, errorCount)
-	return nil
-}
-
-// updateFeeReminderRecord 更新或创建缴费提醒记录
-func (p *PatentParser) updateFeeReminderRecord(shenqingbh string, reminderDate *time.Time, reminderType string) error {
-	if reminderDate == nil {
-		return fmt.Errorf("提醒日期为空")
-	}
-
-	// 检查提醒日期是否在1年内
-	now := time.Now()
-	oneYearLater := now.AddDate(1, 0, 0)
-
-	if reminderDate.After(oneYearLater) {
-		// 如果超过1年，删除已存在的提醒记录
-		p.db.Where("shenqingbh = ?", shenqingbh).Delete(&model.FeeReminder{})
-		log.Printf("⏭️ 删除过期缴费提醒：申请号 %s, 提醒日期超过1年 (%s)", shenqingbh, reminderDate.Format("2006-01-02"))
-		return nil
-	}
-
-	// 直接使用传入的提醒日期，不再重复计算
-	reminderTime := *reminderDate
-
-	// 查找现有记录
-	var existingReminder model.FeeReminder
-	err := p.db.Where("shenqingbh = ?", shenqingbh).First(&existingReminder).Error
-
-	if err == nil {
-		// 更新现有记录
-		existingReminder.ReminderDate = reminderTime
-		existingReminder.ReminderContent = fmt.Sprintf("您的专利申请 %s 的费用提醒时间即将到期，请及时处理。", shenqingbh)
-		existingReminder.UpdatedAt = time.Now()
-
-		if err := p.db.Save(&existingReminder).Error; err != nil {
-			return fmt.Errorf("更新缴费提醒记录失败: %v", err)
-		}
-
-		log.Printf("✅ 成功更新缴费提醒记录 ID: %d, 申请号: %s, 提醒时间: %s",
-			existingReminder.ID, existingReminder.SHENQINGBH, existingReminder.ReminderDate.Format("2006-01-02"))
-	} else {
-		// 创建新记录
-		feeReminder := model.FeeReminder{
-			SHENQINGBH:      shenqingbh,
-			ReminderType:    "email", // 默认邮件提醒
-			ReminderDate:    reminderTime,
-			IsSent:          false,
-			ReminderContent: fmt.Sprintf("您的专利申请 %s 的费用提醒时间即将到期，请及时处理。", shenqingbh),
-			CreatedAt:       time.Now(),
-			UpdatedAt:       time.Now(),
-		}
-
-		if err := p.db.Create(&feeReminder).Error; err != nil {
-			return fmt.Errorf("创建缴费提醒记录失败: %v", err)
-		}
-
-		log.Printf("✅ 成功创建缴费提醒记录 ID: %d, 申请号: %s, 提醒时间: %s",
-			feeReminder.ID, feeReminder.SHENQINGBH, feeReminder.ReminderDate.Format("2006-01-02"))
+	// 自动计算缴费信息
+	if err := p.calculateAndUpdateFeeSchedule(feeSchedule); err != nil {
+		log.Printf("⚠️  计算费用计划信息失败: %v", err)
 	}
 
 	return nil
 }
 
-// getPatentTypeByApplicationNumber 根据申请编号第5位判断专利类型
-func (p *PatentParser) getPatentTypeByApplicationNumber(applicationNumber string) string {
-	if len(applicationNumber) < 5 {
-		return "未知"
+// isPatentNotice 判断是否是专利相关通知书
+func (p *PatentParser) isPatentNotice(notice *model.PatentNotice) bool {
+	// 检查前章标记
+	if notice.QIANZHANGBJ != "1" {
+		return false
 	}
 
-	fifthDigit := applicationNumber[4:5]
-	switch fifthDigit {
-	case "1":
-		return "发明专利证书"
-	case "2":
-		return "实用新型专利证书"
-	case "3":
-		return "外观设计专利证书"
-	default:
-		return "未知"
+	// 根据通知书代码判断
+	patentTypeByCode := p.getPatentTypeByTongzhisdm(notice.TONGZHISDM)
+	if patentTypeByCode != "未知" {
+		return true
 	}
+
+	// 根据申请编号判断
+	if notice.SHENQINGBH != "" {
+		patentTypeByNumber := p.getPatentTypeByApplicationNumber(notice.SHENQINGBH)
+		if patentTypeByNumber != "未知" {
+			return true
+		}
+	}
+
+	return false
 }
 
 // getPatentTypeByTongzhisdm 根据通知书代码判断专利类型
@@ -1855,83 +1857,260 @@ func (p *PatentParser) getPatentTypeByTongzhisdm(tongzhisdm string) string {
 	return "未知"
 }
 
-// CalculateNextFeeDueDays 计算距离下一个缴费日的天数
-func (p *PatentParser) CalculateNextFeeDueDays(notice *model.PatentNotice) int {
-	// 只处理专利证书类型
-	if !p.isPatentCertificate(notice) {
-		return 0
+// getPatentTypeByApplicationNumber 根据申请编号第5位判断专利类型
+func (p *PatentParser) getPatentTypeByApplicationNumber(applicationNumber string) string {
+	if len(applicationNumber) < 5 {
+		return "未知"
 	}
 
-	// 如果没有申请日期，无法计算
-	if notice.SHENQINGR == nil {
-		return 0
+	fifthDigit := applicationNumber[4:5]
+	switch fifthDigit {
+	case "1":
+		return "发明专利证书"
+	case "2":
+		return "实用新型专利证书"
+	case "3":
+		return "外观设计专利证书"
+	default:
+		return "未知"
 	}
-
-	applicationDate := *notice.SHENQINGR
-	now := time.Now()
-
-	// 计算今年的缴费截止日
-	// 缴费截止日 = 申请日 + 1个月
-	// 例如：申请日 2021-05-10，则每年 6月10日 为缴费截止日
-	currentYear := now.Year()
-	dueDate := time.Date(currentYear, applicationDate.Month()+1, applicationDate.Day(), 0, 0, 0, 0, applicationDate.Location())
-
-	// 如果今年的缴费截止日已经过了，计算明年的
-	if dueDate.Before(now) {
-		dueDate = time.Date(currentYear+1, applicationDate.Month()+1, applicationDate.Day(), 0, 0, 0, 0, applicationDate.Location())
-	}
-
-	// 计算剩余天数
-	remainingDays := int(dueDate.Sub(now).Hours() / 24)
-
-	log.Printf("📅 计算缴费日剩余天数 - 申请号: %s, 申请日期: %s, 下一个缴费日: %s, 剩余天数: %d",
-		notice.SHENQINGBH, applicationDate.Format("2006-01-02"), dueDate.Format("2006-01-02"), remainingDays)
-
-	return remainingDays
 }
 
-// BatchUpdateNextFeeDueDays 批量更新距离下一个缴费日天数
-func (p *PatentParser) BatchUpdateNextFeeDueDays() error {
-	log.Printf("🔄 开始批量更新距离下一个缴费日天数...")
-
-	// 查询所有专利证书类型的通知书
-	var notices []model.PatentNotice
-	if err := p.db.Where("qianzhangbj = ? AND tongzhisdm LIKE ? AND shenqingr IS NOT NULL",
-		"1", "40000%").Find(&notices).Error; err != nil {
-		return fmt.Errorf("查询专利证书失败: %v", err)
-	}
-
-	successCount := 0
-	errorCount := 0
-
-	for _, notice := range notices {
-		// 计算距离下一个缴费日的天数
-		nextFeeDueDays := p.CalculateNextFeeDueDays(&notice)
-
-		// 更新数据库
-		err := p.db.Model(&model.PatentNotice{}).
-			Where("id = ?", notice.ID).
-			Update("next_fee_due_days", nextFeeDueDays).Error
-
-		if err != nil {
-			log.Printf("⚠️  更新距离缴费日天数失败 (ID: %d): %v", notice.ID, err)
-			errorCount++
-		} else {
-			successCount++
+// determinePatentType 确定专利类型
+func (p *PatentParser) determinePatentType(applicationNumber, noticeName string) string {
+	// 从申请号判断专利类型
+	if len(applicationNumber) >= 12 {
+		// 申请号格式：年份 + 类型代码 + 流水号
+		// 例如：2021 2 31435217
+		// 其中第5位是类型代码：1-发明，2-实用新型，3-外观设计
+		if len(applicationNumber) >= 5 {
+			typeCode := applicationNumber[4:5]
+			switch typeCode {
+			case "1":
+				return "发明专利"
+			case "2":
+				return "实用新型专利"
+			case "3":
+				return "外观设计专利"
+			}
 		}
 	}
 
-	log.Printf("✅ 批量更新完成 - 成功: %d, 失败: %d", successCount, errorCount)
+	// 从通知书名称判断
+	noticeNameLower := strings.ToLower(noticeName)
+	if strings.Contains(noticeNameLower, "发明") {
+		return "发明专利"
+	} else if strings.Contains(noticeNameLower, "实用新型") {
+		return "实用新型专利"
+	} else if strings.Contains(noticeNameLower, "外观设计") {
+		return "外观设计专利"
+	}
+
+	// 默认返回发明专利
+	return "发明专利"
+}
+
+// calculateFeeYears 计算缴费年度
+func (p *PatentParser) calculateFeeYears(patentType string) (firstYear, lastYear int) {
+	switch patentType {
+	case "发明专利":
+		return 1, 20 // 发明专利保护期20年
+	case "实用新型专利":
+		return 1, 10 // 实用新型专利保护期10年
+	case "外观设计专利":
+		return 1, 15 // 外观设计专利保护期15年
+	default:
+		return 1, 20 // 默认发明专利
+	}
+}
+
+// calculateExpiryDate 计算专利到期日期
+func (p *PatentParser) calculateExpiryDate(applicationDate time.Time, patentType string) time.Time {
+	var years int
+	switch patentType {
+	case "发明专利":
+		years = 20
+	case "实用新型专利":
+		years = 10
+	case "外观设计专利":
+		years = 15
+	default:
+		years = 20
+	}
+
+	return applicationDate.AddDate(years, 0, 0)
+}
+
+// calculateAndUpdateFeeSchedule 计算并更新费用计划信息
+func (p *PatentParser) calculateAndUpdateFeeSchedule(schedule *model.PatentFeeSchedule) error {
+	// 计算首年度缴费截止日期
+	firstFeeDueDate := schedule.ApplicationDate.AddDate(schedule.FirstAnnualFeeYear-1, 0, 0)
+
+	// 计算最后年度缴费截止日期
+	lastFeeDueDate := schedule.ApplicationDate.AddDate(schedule.LastFeeYear-1, 0, 0)
+
+	// 计算下次缴费信息
+	nextFeeInfo := p.calculateNextFeeInfo(schedule.ApplicationDate, schedule.FirstAnnualFeeYear, schedule.LastFeeYear)
+
+	// 计算总费用金额
+	totalFeeAmount := p.calculateTotalFeeAmount(schedule.PatentType, schedule.FirstAnnualFeeYear, schedule.LastFeeYear)
+
+	// 更新费用计划
+	schedule.FirstFeeDueDate = firstFeeDueDate
+	schedule.LastFeeDueDate = lastFeeDueDate
+	schedule.NextFeeDueDate = nextFeeInfo.DueDate
+	schedule.NextFeeYear = nextFeeInfo.Year
+	schedule.NextFeeAmount = nextFeeInfo.Amount
+	schedule.TotalFeeAmount = totalFeeAmount
+	schedule.PaymentStatus = p.determinePaymentStatus(nextFeeInfo.DueDate)
+
+	// 保存到数据库
+	if err := p.db.Save(schedule).Error; err != nil {
+		return fmt.Errorf("更新费用计划失败: %v", err)
+	}
+
+	log.Printf("✅ 费用计划计算完成: %s, 下次缴费: %d年, 金额: %.2f",
+		schedule.SHENQINGBH, schedule.NextFeeYear, schedule.NextFeeAmount)
+
 	return nil
 }
 
-// isReplyNotice 判断是否为答复类通知书
-func isReplyNotice(name string) bool {
-	replyKeywords := []string{"审查意见通知书", "补正通知书", "意见通知书", "复审决定书", "驳回决定", "补正", "答复"}
-	for _, kw := range replyKeywords {
-		if strings.Contains(name, kw) {
-			return true
-		}
+// NextFeeInfo 下次缴费信息
+type NextFeeInfo struct {
+	Year    int       `json:"year"`
+	Amount  float64   `json:"amount"`
+	DueDate time.Time `json:"due_date"`
+}
+
+// calculateNextFeeInfo 计算下次缴费信息
+func (p *PatentParser) calculateNextFeeInfo(applicationDate time.Time, firstYear, lastYear int) NextFeeInfo {
+	now := time.Now()
+	currentYear := now.Year()
+
+	// 计算当前应该缴费的年度
+	applicationYear := applicationDate.Year()
+	shouldPayYear := currentYear - applicationYear + 1
+
+	log.Printf("🔍 缴费计算调试 - 申请日: %s, 当前年: %d, 申请年: %d, 计算年度: %d, 首年: %d, 末年: %d",
+		applicationDate.Format("2006-01-02"), currentYear, applicationYear, shouldPayYear, firstYear, lastYear)
+
+	// 确保在有效范围内
+	if shouldPayYear < firstYear {
+		shouldPayYear = firstYear
+		log.Printf("  调整到首年: %d", shouldPayYear)
+	} else if shouldPayYear > lastYear {
+		shouldPayYear = lastYear
+		log.Printf("  调整到末年: %d", shouldPayYear)
 	}
-	return false
+
+	// 计算今年的缴费截止日期
+	thisYearDueDate := applicationDate.AddDate(shouldPayYear-1, 0, 0)
+	log.Printf("  今年缴费截止日: %s", thisYearDueDate.Format("2006-01-02"))
+
+	// 如果今年的缴费截止日期已经过了，尝试计算明年的缴费截止日期
+	if now.After(thisYearDueDate) {
+		nextYear := shouldPayYear + 1
+		log.Printf("  今年已过期，尝试计算明年: %d", nextYear)
+		// 确保不超过最后年度
+		if nextYear <= lastYear {
+			shouldPayYear = nextYear
+			thisYearDueDate = applicationDate.AddDate(shouldPayYear-1, 0, 0)
+			log.Printf("  调整为明年缴费截止日: %s", thisYearDueDate.Format("2006-01-02"))
+		} else {
+			log.Printf("  已是最后一年，保持当前年度")
+		}
+		// 如果已经是最后一年了，就保持当前年度，但状态会显示为过期
+	}
+
+	// 计算缴费金额
+	amount := p.getFeeAmountByYear(shouldPayYear)
+
+	log.Printf("  最终结果 - 缴费年度: %d, 缴费截止日: %s, 金额: %.2f",
+		shouldPayYear, thisYearDueDate.Format("2006-01-02"), amount)
+
+	return NextFeeInfo{
+		Year:    shouldPayYear,
+		Amount:  amount,
+		DueDate: thisYearDueDate,
+	}
+}
+
+// calculateTotalFeeAmount 计算总费用金额
+func (p *PatentParser) calculateTotalFeeAmount(patentType model.PatentType, firstYear, lastYear int) float64 {
+	total := 0.0
+	for year := firstYear; year <= lastYear; year++ {
+		total += p.getFeeAmountByYear(year)
+	}
+	return total
+}
+
+// getFeeAmountByYear 根据年度获取费用金额
+func (p *PatentParser) getFeeAmountByYear(year int) float64 {
+	// 简化的费用计算，实际应该根据专利类型和年度计算
+	switch {
+	case year >= 1 && year <= 3:
+		return 900.0
+	case year >= 4 && year <= 6:
+		return 1200.0
+	case year >= 7 && year <= 9:
+		return 2000.0
+	case year >= 10 && year <= 12:
+		return 4000.0
+	case year >= 13 && year <= 15:
+		return 6000.0
+	case year >= 16 && year <= 20:
+		return 8000.0
+	default:
+		return 900.0
+	}
+}
+
+// determinePaymentStatus 确定缴费状态
+func (p *PatentParser) determinePaymentStatus(dueDate time.Time) string {
+	now := time.Now()
+
+	if now.Before(dueDate) {
+		return "pending" // 待缴费
+	} else if now.Before(dueDate.AddDate(0, 6, 0)) {
+		return "grace_period" // 宽展期
+	} else if now.Before(dueDate.AddDate(0, 8, 0)) {
+		return "restore_period" // 恢复期
+	} else {
+		return "expired" // 已失效
+	}
+}
+
+// updateNoticeNextFeeDueDays 更新通知书的距离缴费日天数
+func (p *PatentParser) updateNoticeNextFeeDueDays(notice *model.PatentNotice) error {
+	// 检查是否是专利相关通知书
+	if !p.isPatentNotice(notice) {
+		return nil // 不是专利通知书，跳过
+	}
+
+	// 检查是否有申请编号和申请日期
+	if notice.SHENQINGBH == "" || notice.SHENQINGR == nil {
+		return nil
+	}
+
+	// 确定专利类型
+	patentType := p.determinePatentType(notice.SHENQINGBH, notice.TONGZHISMC)
+
+	// 计算缴费年度
+	firstYear, lastYear := p.calculateFeeYears(patentType)
+
+	// 计算下次缴费信息
+	nextFeeInfo := p.calculateNextFeeInfo(*notice.SHENQINGR, firstYear, lastYear)
+
+	// 计算距离缴费日的天数
+	now := time.Now()
+	daysUntilDue := int(nextFeeInfo.DueDate.Sub(now).Hours() / 24)
+
+	// 更新通知书
+	if err := p.db.Model(notice).Update("next_fee_due_days", daysUntilDue).Error; err != nil {
+		return fmt.Errorf("更新通知书缴费日天数失败: %v", err)
+	}
+
+	log.Printf("✅ 更新通知书缴费日天数: %s, 距离缴费日: %d天", notice.SHENQINGBH, daysUntilDue)
+
+	return nil
 }

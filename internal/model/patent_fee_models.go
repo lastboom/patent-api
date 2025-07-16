@@ -127,17 +127,25 @@ func (FeeCalculationRule) TableName() string {
 
 // PatentFeeSchedule 专利费用缴费计划
 type PatentFeeSchedule struct {
-	ID                 uint       `gorm:"primaryKey;autoIncrement"`
-	SHENQINGBH         string     `gorm:"column:shenqingbh;index;size:100;comment:申请号"`
-	PatentType         PatentType `gorm:"column:patent_type;size:50;comment:专利类型"`
-	ApplicationDate    time.Time  `gorm:"column:application_date;comment:申请日期"`
-	GrantDate          *time.Time `gorm:"column:grant_date;comment:授权日期"`
-	FirstAnnualFeeYear int        `gorm:"column:first_annual_fee_year;comment:首次年费年度"`
-	LastFeeYear        int        `gorm:"column:last_fee_year;comment:最后缴费年度"`
-	ExpiryDate         time.Time  `gorm:"column:expiry_date;comment:专利到期日"`
-	IsActive           bool       `gorm:"column:is_active;default:true;comment:是否有效"`
-	CreatedAt          time.Time  `gorm:"autoCreateTime"`
-	UpdatedAt          time.Time  `gorm:"autoUpdateTime"`
+	ID                 uint       `gorm:"primaryKey;autoIncrement" json:"id"`
+	SHENQINGBH         string     `gorm:"column:shenqingbh;index;size:100;comment:申请号" json:"shenqingbh"`
+	PatentType         PatentType `gorm:"column:patent_type;size:50;comment:专利类型" json:"patent_type"`
+	ApplicationDate    time.Time  `gorm:"column:application_date;comment:申请日期" json:"application_date"`
+	GrantDate          *time.Time `gorm:"column:grant_date;comment:授权日期" json:"grant_date"`
+	FirstAnnualFeeYear int        `gorm:"column:first_annual_fee_year;comment:首次年费年度" json:"first_annual_fee_year"`
+	LastFeeYear        int        `gorm:"column:last_fee_year;comment:最后缴费年度" json:"last_fee_year"`
+	FirstFeeDueDate    time.Time  `gorm:"column:first_fee_due_date;comment:首年度缴费截止日期" json:"first_fee_due_date"`
+	LastFeeDueDate     time.Time  `gorm:"column:last_fee_due_date;comment:最后年度缴费截止日期" json:"last_fee_due_date"`
+	NextFeeDueDate     time.Time  `gorm:"column:next_fee_due_date;comment:下次缴费截止日期" json:"next_fee_due_date"`
+	NextFeeYear        int        `gorm:"column:next_fee_year;comment:下次缴费年度" json:"next_fee_year"`
+	NextFeeAmount      float64    `gorm:"column:next_fee_amount;type:decimal(10,2);comment:下次缴费金额" json:"next_fee_amount"`
+	TotalFeeAmount     float64    `gorm:"column:total_fee_amount;type:decimal(10,2);comment:总费用金额" json:"total_fee_amount"`
+	PaidFeeAmount      float64    `gorm:"column:paid_fee_amount;type:decimal(10,2);default:0;comment:已缴费金额" json:"paid_fee_amount"`
+	ExpiryDate         time.Time  `gorm:"column:expiry_date;comment:专利到期日" json:"expiry_date"`
+	IsActive           bool       `gorm:"column:is_active;default:true;comment:是否有效" json:"is_active"`
+	PaymentStatus      string     `gorm:"column:payment_status;size:20;default:'pending';comment:缴费状态" json:"payment_status"`
+	CreatedAt          time.Time  `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt          time.Time  `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (PatentFeeSchedule) TableName() string {

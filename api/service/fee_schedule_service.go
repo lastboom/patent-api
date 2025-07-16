@@ -310,7 +310,222 @@ func (s *FeeScheduleService) GetExpiringFeeSchedules(days int) ([]model.PatentFe
 
 // GetFeeScheduleStats 获取费用缴费计划统计
 func (s *FeeScheduleService) GetFeeScheduleStats() (map[string]interface{}, error) {
-	return s.dao.GetFeeScheduleStats()
+	stats, err := s.dao.GetFeeScheduleStats()
+	if err != nil {
+		return nil, err
+	}
+
+	// 确保返回前端需要的字段名
+	return map[string]interface{}{
+		"totalSchedules":     stats["totalSchedules"],
+		"activeSchedules":    stats["activeSchedules"],
+		"pendingSchedules":   stats["pendingSchedules"],
+		"upcomingSchedules":  stats["upcomingSchedules"],
+		"completedSchedules": stats["completedSchedules"],
+		"totalFeeAmount":     stats["totalFeeAmount"],
+		"paidFeeAmount":      stats["paidFeeAmount"],
+		"unpaidFeeAmount":    stats["unpaidFeeAmount"],
+	}, nil
+}
+
+// ConsolidatePatentFees 专利费用规整 - 将专利全部规整到一起
+func (s *FeeScheduleService) ConsolidatePatentFees() error {
+	// 获取所有有效的费用计划
+	schedules, err := s.dao.GetActiveFeeSchedules()
+	if err != nil {
+		return fmt.Errorf("获取费用计划失败: %v", err)
+	}
+
+	for _, schedule := range schedules {
+		// 计算首年度缴费截止日期
+		firstFeeDueDate := s.calculateFirstFeeDueDate(schedule.ApplicationDate, schedule.FirstAnnualFeeYear)
+
+		// 计算最后年度缴费截止日期
+		lastFeeDueDate := s.calculateLastFeeDueDate(schedule.ApplicationDate, schedule.LastFeeYear)
+
+		// 计算下次缴费信息
+		nextFeeInfo := s.calculateNextFeeInfo(schedule.ApplicationDate, schedule.FirstAnnualFeeYear, schedule.LastFeeYear)
+
+		// 计算总费用金额
+		totalFeeAmount := s.calculateTotalFeeAmount(schedule.PatentType, schedule.FirstAnnualFeeYear, schedule.LastFeeYear)
+
+		// 更新费用计划
+		schedule.FirstFeeDueDate = firstFeeDueDate
+		schedule.LastFeeDueDate = lastFeeDueDate
+		schedule.NextFeeDueDate = nextFeeInfo.DueDate
+		schedule.NextFeeYear = nextFeeInfo.Year
+		schedule.NextFeeAmount = nextFeeInfo.Amount
+		schedule.TotalFeeAmount = totalFeeAmount
+		schedule.PaymentStatus = s.determinePaymentStatus(nextFeeInfo.DueDate)
+
+		// 保存到数据库
+		if err := s.dao.UpdateFeeSchedule(schedule); err != nil {
+			return fmt.Errorf("更新费用计划失败: %v", err)
+		}
+	}
+
+	return nil
+}
+
+// PayFeeImmediately 立即缴费
+func (s *FeeScheduleService) PayFeeImmediately(scheduleID uint, paymentAmount float64, paymentDate time.Time) error {
+	// 获取费用计划
+	schedule, err := s.dao.GetFeeScheduleByID(scheduleID)
+	if err != nil {
+		return fmt.Errorf("获取费用计划失败: %v", err)
+	}
+
+	// 验证缴费金额
+	if paymentAmount <= 0 {
+		return fmt.Errorf("缴费金额必须大于0")
+	}
+
+	// 更新已缴费金额
+	schedule.PaidFeeAmount += paymentAmount
+
+	// 检查是否完成当前年度缴费
+	if schedule.PaidFeeAmount >= schedule.NextFeeAmount {
+		// 计算下一年度的缴费信息
+		nextFeeInfo := s.calculateNextFeeInfo(schedule.ApplicationDate, schedule.NextFeeYear+1, schedule.LastFeeYear)
+		schedule.NextFeeDueDate = nextFeeInfo.DueDate
+		schedule.NextFeeYear = nextFeeInfo.Year
+		schedule.NextFeeAmount = nextFeeInfo.Amount
+		schedule.PaidFeeAmount = 0 // 重置已缴费金额
+	}
+
+	// 更新缴费状态
+	schedule.PaymentStatus = s.determinePaymentStatus(schedule.NextFeeDueDate)
+
+	// 保存到数据库
+	if err := s.dao.UpdateFeeSchedule(schedule); err != nil {
+		return fmt.Errorf("更新费用计划失败: %v", err)
+	}
+
+	// 创建缴费记录
+	feeRecord := &model.PatentFeeRecord{
+		SHENQINGBH:  schedule.SHENQINGBH,
+		PatentType:  string(schedule.PatentType),
+		FeeType:     "年费",
+		FeeYear:     schedule.NextFeeYear,
+		FeeAmount:   paymentAmount,
+		TotalAmount: paymentAmount,
+		DueDate:     schedule.NextFeeDueDate,
+		PaymentDate: &paymentDate,
+		FeeStatus:   "paid",
+		Notes:       "立即缴费",
+	}
+
+	// 保存缴费记录
+	feeRecordDAO := dao.NewFeeRecordDAO()
+	if err := feeRecordDAO.CreateFeeRecord(feeRecord); err != nil {
+		return fmt.Errorf("创建缴费记录失败: %v", err)
+	}
+
+	return nil
+}
+
+// GetConsolidatedFeeSchedules 获取规整后的费用计划列表
+func (s *FeeScheduleService) GetConsolidatedFeeSchedules(req *FeeScheduleListRequest) (*FeeScheduleListResponse, error) {
+	// 先执行规整
+	if err := s.ConsolidatePatentFees(); err != nil {
+		return nil, err
+	}
+
+	// 获取规整后的列表
+	return s.GetFeeScheduleList(req)
+}
+
+// calculateFirstFeeDueDate 计算首年度缴费截止日期
+func (s *FeeScheduleService) calculateFirstFeeDueDate(applicationDate time.Time, firstYear int) time.Time {
+	// 首年度缴费截止日期 = 申请日 + (首年度-1) 年
+	return applicationDate.AddDate(firstYear-1, 0, 0)
+}
+
+// calculateLastFeeDueDate 计算最后年度缴费截止日期
+func (s *FeeScheduleService) calculateLastFeeDueDate(applicationDate time.Time, lastYear int) time.Time {
+	// 最后年度缴费截止日期 = 申请日 + (最后年度-1) 年
+	return applicationDate.AddDate(lastYear-1, 0, 0)
+}
+
+// NextFeeInfo 下次缴费信息
+type NextFeeInfo struct {
+	Year    int       `json:"year"`
+	Amount  float64   `json:"amount"`
+	DueDate time.Time `json:"due_date"`
+}
+
+// calculateNextFeeInfo 计算下次缴费信息
+func (s *FeeScheduleService) calculateNextFeeInfo(applicationDate time.Time, firstYear, lastYear int) NextFeeInfo {
+	now := time.Now()
+	currentYear := now.Year()
+
+	// 计算当前应该缴费的年度
+	applicationYear := applicationDate.Year()
+	shouldPayYear := currentYear - applicationYear + 1
+
+	// 确保在有效范围内
+	if shouldPayYear < firstYear {
+		shouldPayYear = firstYear
+	} else if shouldPayYear > lastYear {
+		shouldPayYear = lastYear
+	}
+
+	// 计算缴费截止日期
+	dueDate := applicationDate.AddDate(shouldPayYear-1, 0, 0)
+
+	// 计算缴费金额（简化计算）
+	amount := s.getFeeAmountByYear(shouldPayYear)
+
+	return NextFeeInfo{
+		Year:    shouldPayYear,
+		Amount:  amount,
+		DueDate: dueDate,
+	}
+}
+
+// calculateTotalFeeAmount 计算总费用金额
+func (s *FeeScheduleService) calculateTotalFeeAmount(patentType model.PatentType, firstYear, lastYear int) float64 {
+	total := 0.0
+	for year := firstYear; year <= lastYear; year++ {
+		total += s.getFeeAmountByYear(year)
+	}
+	return total
+}
+
+// getFeeAmountByYear 根据年度获取费用金额（简化版本）
+func (s *FeeScheduleService) getFeeAmountByYear(year int) float64 {
+	// 简化的费用计算，实际应该根据专利类型和年度计算
+	switch {
+	case year >= 1 && year <= 3:
+		return 900.0
+	case year >= 4 && year <= 6:
+		return 1200.0
+	case year >= 7 && year <= 9:
+		return 2000.0
+	case year >= 10 && year <= 12:
+		return 4000.0
+	case year >= 13 && year <= 15:
+		return 6000.0
+	case year >= 16 && year <= 20:
+		return 8000.0
+	default:
+		return 900.0
+	}
+}
+
+// determinePaymentStatus 确定缴费状态
+func (s *FeeScheduleService) determinePaymentStatus(dueDate time.Time) string {
+	now := time.Now()
+
+	if now.Before(dueDate) {
+		return "pending" // 待缴费
+	} else if now.Before(dueDate.AddDate(0, 6, 0)) {
+		return "grace_period" // 宽展期
+	} else if now.Before(dueDate.AddDate(0, 8, 0)) {
+		return "restore_period" // 恢复期
+	} else {
+		return "expired" // 已失效
+	}
 }
 
 // validateCreateRequest 验证创建请求

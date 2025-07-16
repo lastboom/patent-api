@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strconv"
+	"time"
 
 	"patent-api/api/service"
 )
@@ -149,4 +150,90 @@ func (c *FeeScheduleController) GetFeeScheduleStats(w http.ResponseWriter, r *ht
 	}
 
 	c.HandleSuccess(w, stats)
+}
+
+// ConsolidatePatentFees 专利费用规整
+func (c *FeeScheduleController) ConsolidatePatentFees(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	// 调用服务层执行规整
+	err := c.feeScheduleService.ConsolidatePatentFees()
+	if err != nil {
+		c.HandleError(w, err, "专利费用规整失败")
+		return
+	}
+
+	c.HandleSuccessWithMessage(w, "专利费用规整成功", nil)
+}
+
+// PayFeeImmediately 立即缴费
+func (c *FeeScheduleController) PayFeeImmediately(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	// 解析请求参数
+	var req struct {
+		ScheduleID    uint    `json:"schedule_id" binding:"required"`
+		PaymentAmount float64 `json:"payment_amount" binding:"required"`
+		PaymentDate   string  `json:"payment_date"`
+	}
+
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		c.HandleError(w, err, "请求参数解析失败")
+		return
+	}
+
+	// 解析缴费日期
+	paymentDate := time.Now()
+	if req.PaymentDate != "" {
+		if parsedDate, err := time.Parse("2006-01-02", req.PaymentDate); err == nil {
+			paymentDate = parsedDate
+		}
+	}
+
+	// 调用服务层执行缴费
+	err := c.feeScheduleService.PayFeeImmediately(req.ScheduleID, req.PaymentAmount, paymentDate)
+	if err != nil {
+		c.HandleError(w, err, "立即缴费失败")
+		return
+	}
+
+	c.HandleSuccessWithMessage(w, "缴费成功", nil)
+}
+
+// GetConsolidatedFeeSchedules 获取规整后的费用计划列表
+func (c *FeeScheduleController) GetConsolidatedFeeSchedules(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 解析查询参数
+	pageParams := c.ParsePageParams(r)
+
+	req := &service.FeeScheduleListRequest{
+		Page:       pageParams.Page,
+		PageSize:   pageParams.PageSize,
+		Search:     c.GetParam(r, "search"),
+		Shenqingbh: c.GetParam(r, "shenqingbh"),
+		PatentType: c.GetParam(r, "patent_type"),
+	}
+
+	// 解析isActive参数
+	if isActiveStr := c.GetParam(r, "is_active"); isActiveStr != "" {
+		if isActive, err := strconv.ParseBool(isActiveStr); err == nil {
+			req.IsActive = &isActive
+		}
+	}
+
+	// 调用服务层获取规整后的列表
+	result, err := c.feeScheduleService.GetConsolidatedFeeSchedules(req)
+	if err != nil {
+		c.HandleError(w, err, "获取规整后的费用计划列表失败")
+		return
+	}
+
+	c.HandlePageSuccess(w, result.List, result.Total, result.Page, result.PageSize)
 }

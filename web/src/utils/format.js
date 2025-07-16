@@ -72,4 +72,65 @@ export function formatTime(time) {
     console.error('时间格式化失败:', error)
     return '-'
   }
+}
+
+/**
+ * 格式化货币金额
+ * @param {number|string} amount - 金额
+ * @param {string} currency - 货币符号，默认为 '¥'
+ * @param {number} decimals - 小数位数，默认为 2
+ * @returns {string} 格式化后的货币字符串
+ */
+export function formatCurrency(amount, currency = '¥', decimals = 2) {
+  if (amount === null || amount === undefined || amount === '') return '-'
+  
+  try {
+    const num = parseFloat(amount)
+    if (isNaN(num)) return '-'
+    
+    // 格式化为千分位分隔的数字
+    const formatted = num.toLocaleString('zh-CN', {
+      minimumFractionDigits: decimals,
+      maximumFractionDigits: decimals
+    })
+    
+    return `${currency}${formatted}`
+  } catch (error) {
+    console.error('货币格式化失败:', error)
+    return '-'
+  }
+}
+
+/**
+ * 格式化文件大小
+ * @param {number} bytes - 字节数
+ * @returns {string} 格式化后的文件大小字符串
+ */
+export function formatFileSize(bytes) {
+  if (bytes === 0) return '0 B'
+  
+  const k = 1024
+  const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
+  const i = Math.floor(Math.log(bytes) / Math.log(k))
+  
+  return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i]
+}
+
+/**
+ * 格式化百分比
+ * @param {number} value - 数值
+ * @param {number} total - 总数
+ * @param {number} decimals - 小数位数，默认为 2
+ * @returns {string} 格式化后的百分比字符串
+ */
+export function formatPercentage(value, total, decimals = 2) {
+  if (total === 0) return '0%'
+  
+  try {
+    const percentage = (value / total) * 100
+    return `${percentage.toFixed(decimals)}%`
+  } catch (error) {
+    console.error('百分比格式化失败:', error)
+    return '0%'
+  }
 } 

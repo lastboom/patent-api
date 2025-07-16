@@ -1,7 +1,6 @@
 package dao
 
 import (
-	"fmt"
 	"patent-api/config"
 	"patent-api/internal/model"
 	"time"
@@ -125,48 +124,68 @@ func (dao *FeeScheduleDAO) GetExpiringFeeSchedules(days int) ([]*model.PatentFee
 
 // GetFeeScheduleStats 获取费用缴费计划统计信息
 func (dao *FeeScheduleDAO) GetFeeScheduleStats() (map[string]interface{}, error) {
-	stats := make(map[string]interface{})
+	var stats map[string]interface{}
 
-	// 总计划数
-	var totalCount int64
-	err := dao.db.Model(&model.PatentFeeSchedule{}).Count(&totalCount).Error
+	// 获取总计划数
+	var totalSchedules int64
+	err := dao.db.Model(&model.PatentFeeSchedule{}).Count(&totalSchedules).Error
 	if err != nil {
-		return nil, fmt.Errorf("获取总计划数失败: %v", err)
+		return nil, err
 	}
-	stats["total_count"] = totalCount
 
-	// 有效计划数
-	var activeCount int64
-	err = dao.db.Model(&model.PatentFeeSchedule{}).Where("is_active = ?", true).Count(&activeCount).Error
+	// 获取有效计划数
+	var activeSchedules int64
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Where("is_active = ?", true).Count(&activeSchedules).Error
 	if err != nil {
-		return nil, fmt.Errorf("获取有效计划数失败: %v", err)
+		return nil, err
 	}
-	stats["active_count"] = activeCount
 
-	// 按专利类型统计
-	var patentTypeStats []struct {
-		PatentType string `json:"patent_type"`
-		Count      int64  `json:"count"`
-	}
-	err = dao.db.Model(&model.PatentFeeSchedule{}).
-		Select("patent_type, COUNT(*) as count").
-		Group("patent_type").
-		Find(&patentTypeStats).Error
+	// 获取待缴费计划数
+	var pendingSchedules int64
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Where("payment_status = ?", "pending").Count(&pendingSchedules).Error
 	if err != nil {
-		return nil, fmt.Errorf("获取专利类型统计失败: %v", err)
+		return nil, err
 	}
-	stats["patent_type_stats"] = patentTypeStats
 
-	// 即将到期统计（30天内）
-	var expiringSoonCount int64
-	targetDate := time.Now().AddDate(0, 0, 30)
-	err = dao.db.Model(&model.PatentFeeSchedule{}).
-		Where("is_active = ? AND expiry_date <= ?", true, targetDate).
-		Count(&expiringSoonCount).Error
+	// 获取即将到期计划数（30天内）
+	var upcomingSchedules int64
+	thirtyDaysLater := time.Now().AddDate(0, 0, 30)
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Where("next_fee_due_date <= ? AND payment_status != ?", thirtyDaysLater, "expired").Count(&upcomingSchedules).Error
 	if err != nil {
-		return nil, fmt.Errorf("获取即将到期统计失败: %v", err)
+		return nil, err
 	}
-	stats["expiring_soon_count"] = expiringSoonCount
+
+	// 获取已完成计划数（已缴费）
+	var completedSchedules int64
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Where("payment_status = ?", "completed").Count(&completedSchedules).Error
+	if err != nil {
+		return nil, err
+	}
+
+	// 计算总费用金额
+	var totalFeeAmount float64
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Select("COALESCE(SUM(total_fee_amount), 0)").Scan(&totalFeeAmount).Error
+	if err != nil {
+		return nil, err
+	}
+
+	// 计算已缴费金额
+	var paidFeeAmount float64
+	err = dao.db.Model(&model.PatentFeeSchedule{}).Select("COALESCE(SUM(paid_fee_amount), 0)").Scan(&paidFeeAmount).Error
+	if err != nil {
+		return nil, err
+	}
+
+	stats = map[string]interface{}{
+		"totalSchedules":     totalSchedules,
+		"activeSchedules":    activeSchedules,
+		"pendingSchedules":   pendingSchedules,
+		"upcomingSchedules":  upcomingSchedules,
+		"completedSchedules": completedSchedules,
+		"totalFeeAmount":     totalFeeAmount,
+		"paidFeeAmount":      paidFeeAmount,
+		"unpaidFeeAmount":    totalFeeAmount - paidFeeAmount,
+	}
 
 	return stats, nil
 }

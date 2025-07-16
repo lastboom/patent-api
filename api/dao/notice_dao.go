@@ -10,8 +10,6 @@ import (
 
 	"encoding/xml"
 
-	"patent-api/internal/parser"
-
 	"gorm.io/gorm"
 )
 
@@ -617,7 +615,6 @@ func (d *NoticeDAO) UpdateNextFeeDueDays(noticeID uint, nextFeeDueDays int) erro
 
 // BatchUpdateNextFeeDueDays 批量更新距离下一个缴费日天数
 func (d *NoticeDAO) BatchUpdateNextFeeDueDays() error {
-	// 使用PatentParser中的批量更新方法
-	patentParser := parser.NewPatentParser(d.db)
-	return patentParser.BatchUpdateNextFeeDueDays()
+	// 此功能已废弃，费用计划现在在XML解析时自动创建
+	return nil
 }

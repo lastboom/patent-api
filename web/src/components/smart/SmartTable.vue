@@ -89,8 +89,8 @@
           </span>
           
           <!-- 货币格式化 -->
-          <span v-else-if="column.type === 'currency'">
-            ¥{{ (scope.row[column.prop] || 0).toFixed(2) }}
+          <span v-else-if="column.type === 'currency'" class="currency-amount">
+            {{ formatCurrency(scope.row[column.prop] || 0) }}
           </span>
           
           <!-- 操作按钮 -->
@@ -131,6 +131,7 @@
 <script setup>
 import { computed } from 'vue'
 import TableContainer from '@/components/base/TableContainer.vue'
+import { formatCurrency } from '@/utils/format'
 
 const props = defineProps({
   data: {

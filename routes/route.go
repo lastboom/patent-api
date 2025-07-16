@@ -106,6 +106,9 @@ func SetupRoutes(noticeController *controller.NoticeController) {
 	http.HandleFunc("/api/fee-schedule/active", middleware.CORSMiddleware(feeScheduleController.GetActiveFeeSchedules))
 	http.HandleFunc("/api/fee-schedule/expiring", middleware.CORSMiddleware(feeScheduleController.GetExpiringFeeSchedules))
 	http.HandleFunc("/api/fee-schedule/stats", middleware.CORSMiddleware(feeScheduleController.GetFeeScheduleStats))
+	http.HandleFunc("/api/fee-schedule/consolidate", middleware.CORSMiddleware(feeScheduleController.ConsolidatePatentFees))
+	http.HandleFunc("/api/fee-schedule/pay-immediately", middleware.CORSMiddleware(feeScheduleController.PayFeeImmediately))
+	http.HandleFunc("/api/fee-schedule/consolidated-list", middleware.CORSMiddleware(feeScheduleController.GetConsolidatedFeeSchedules))
 
 	// 缴费提醒记录管理接口
 	http.HandleFunc("/api/fee-reminder/create", middleware.CORSMiddleware(feeReminderController.CreateFeeReminder))

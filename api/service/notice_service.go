@@ -1188,10 +1188,8 @@ func (s *NoticeService) GetFeeReminderStats() (map[string]interface{}, error) {
 
 // BatchUpdateFeeReminders 批量更新费用提醒信息
 func (s *NoticeService) BatchUpdateFeeReminders() error {
-	// 使用PatentParser中的批量更新方法
-	patentParser := parser.NewPatentParser(s.db)
-
-	return patentParser.BatchUpdateFeeReminderDates()
+	// 此功能已废弃，费用提醒现在在XML解析时自动创建
+	return nil
 }
 
 // calculateFeeReminderDate 计算费用提醒日期

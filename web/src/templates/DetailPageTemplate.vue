@@ -250,7 +250,7 @@ const loadData = async () => {
     
     emit('data-loaded', data.value)
   } catch (error) {
-    console.error('加载数据失败:', error)
+    // 加载数据失败，忽略错误
   } finally {
     loading.value = false
   }
@@ -290,7 +290,7 @@ const handleDelete = async () => {
     await props.apiService.delete(props.id)
     router.go(-1)
   } catch (error) {
-    console.error('删除失败:', error)
+    // 删除失败，忽略错误
   }
 }
 

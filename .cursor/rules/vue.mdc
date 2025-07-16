@@ -1,0 +1,144 @@
+---
+alwaysApply: false
+---
+project_rules:
+  - rule: "Vue 项目开发中，禁止每次修改代码后自动重启 dev server 或重新构建"
+    example: |
+      # 在 .cursor/config 或规则插件中添加如下配置：
+      rules:
+        - match: ({ project }) =>
+            project?.package?.dependencies?.vue || project?.package?.devDependencies?.vue
+          actions:
+            onBuild: () => ({ skip: true })
+            onStart: () => ({ skip: true })
+          persist: true
+
+  - rule: "所有 Vue 文件修改后由 Vite/Webpack 自动热更新，Cursor 不干预"
+    example: |
+      # 推荐使用 Vite 创建 Vue 项目以获得最佳热更新体验
+      npm run dev -- --host
+
+  - rule: "禁止 Cursor 在 Vue 项目保存代码后要求写 markdown 修改说明"
+    example: |
+      actions:
+        onCommit: () => ({ skip: true })
+
+  - rule: "开发服务统一监听 0.0.0.0，便于局域网设备访问测试"
+    example: |
+      # 修改 package.json
+      "scripts": {
+        "dev": "vite --host"
+      }
+
+  - rule: "禁止在 .vue 文件中写业务逻辑，业务封装至 composables 或 services"
+    example: |
+      # 正确方式
+      src/
+        ├── components/
+        ├── composables/
+        │     └── useUser.ts
+        └── views/
+              └── UserPage.vue
+
+  - rule: "页面逻辑与布局尽量分离，使用 <script setup> + 响应式变量"
+    example: |
+      <template>
+        <div>{{ user.name }}</div>
+      </template>
+
+      <script setup>
+      import { ref, onMounted } from 'vue'
+      const user = ref({})
+
+      onMounted(() => {
+        user.value = await fetchUser()
+      })
+      </script>
+
+  - rule: "环境变量统一放置在 .env.development / .env.production 中管理"
+    example: |
+      VITE_API_BASE=https://api.example.com
+
+  - rule: "禁止提交 dist/、node_modules/ 等构建产物"
+    example: |
+      .gitignore:
+        node_modules/
+        dist/
+        .vite/
+        .DS_Store
+
+  - rule: "推荐使用 pnpm 或 npm，避免混用 yarn 安装依赖"
+    example: |
+      # 锁定包管理工具
+      .npmrc:
+        package-lock=trueproject_rules:
+  - rule: "Vue 项目开发中，禁止每次修改代码后自动重启 dev server 或重新构建"
+    example: |
+      # 在 .cursor/config 或规则插件中添加如下配置：
+      rules:
+        - match: ({ project }) =>
+            project?.package?.dependencies?.vue || project?.package?.devDependencies?.vue
+          actions:
+            onBuild: () => ({ skip: true })
+            onStart: () => ({ skip: true })
+          persist: true
+
+  - rule: "所有 Vue 文件修改后由 Vite/Webpack 自动热更新，Cursor 不干预"
+    example: |
+      # 推荐使用 Vite 创建 Vue 项目以获得最佳热更新体验
+      npm run dev -- --host
+
+  - rule: "禁止 Cursor 在 Vue 项目保存代码后要求写 markdown 修改说明"
+    example: |
+      actions:
+        onCommit: () => ({ skip: true })
+
+  - rule: "开发服务统一监听 0.0.0.0，便于局域网设备访问测试"
+    example: |
+      # 修改 package.json
+      "scripts": {
+        "dev": "vite --host"
+      }
+
+  - rule: "禁止在 .vue 文件中写业务逻辑，业务封装至 composables 或 services"
+    example: |
+      # 正确方式
+      src/
+        ├── components/
+        ├── composables/
+        │     └── useUser.ts
+        └── views/
+              └── UserPage.vue
+
+  - rule: "页面逻辑与布局尽量分离，使用 <script setup> + 响应式变量"
+    example: |
+      <template>
+        <div>{{ user.name }}</div>
+      </template>
+
+      <script setup>
+      import { ref, onMounted } from 'vue'
+      const user = ref({})
+
+      onMounted(() => {
+        user.value = await fetchUser()
+      })
+      </script>
+
+  - rule: "环境变量统一放置在 .env.development / .env.production 中管理"
+    example: |
+      VITE_API_BASE=https://api.example.com
+
+  - rule: "禁止提交 dist/、node_modules/ 等构建产物"
+    example: |
+      .gitignore:
+        node_modules/
+        dist/
+        .vite/
+        .DS_Store
+
+  - rule: "推荐使用 pnpm 或 npm，避免混用 yarn 安装依赖"
+    example: |
+      # 锁定包管理工具
+      .npmrc:
+        package-lock=true

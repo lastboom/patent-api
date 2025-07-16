@@ -282,8 +282,6 @@ const getFileExtension = (filename) => {
 
 // 上传相关方法
 const handleFileChange = (file, files) => {
-  console.log('文件变化:', file, files)
-  
   // 检查文件类型
   const allowedTypes = ['application/zip', 'application/x-zip-compressed', 'application/x-rar-compressed', 'application/x-7z-compressed']
   if (!allowedTypes.includes(file.raw.type) && !file.name.match(/\.(zip|rar|7z)$/i)) {
@@ -303,7 +301,6 @@ const handleFileChange = (file, files) => {
 }
 
 const beforeUpload = (file) => {
-  console.log('准备上传:', file)
   return true
 }
 
@@ -354,7 +351,6 @@ const submitUpload = async () => {
     ElMessage.success('文件上传成功！')
     
   } catch (error) {
-    console.error('上传失败:', error)
     uploadStatus.value = 'exception'
     progressText.value = '上传失败，请重试'
     ElMessage.error('上传失败: ' + error.message)
@@ -400,7 +396,7 @@ const formatFileSize = (bytes) => {
 }
 
 onMounted(() => {
-  console.log('Upload 组件已挂载')
+  // 组件已挂载
 })
 </script>
 

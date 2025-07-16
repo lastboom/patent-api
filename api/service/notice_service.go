@@ -411,17 +411,17 @@ func (s *NoticeService) GetNoticePreviewNew(id uint) (map[string]interface{}, er
 		return nil, err
 	}
 
-	// 构建基础目录路径
+	imageFiles := []map[string]interface{}{}
+	pdfFiles := []map[string]interface{}{}
+	otherFiles := []map[string]interface{}{}
+
+	// 方案1：尝试从文件系统扫描
 	baseDir := ""
 	if notice.ListXMLPath != "" {
 		baseDir = filepath.Dir(notice.ListXMLPath)
 	} else if notice.ZipFilePath != "" {
 		baseDir = filepath.Dir(notice.ZipFilePath)
 	}
-
-	imageFiles := []map[string]interface{}{}
-	pdfFiles := []map[string]interface{}{}
-	otherFiles := []map[string]interface{}{}
 
 	// 扫描文件系统
 	if baseDir != "" {
@@ -452,13 +452,57 @@ func (s *NoticeService) GetNoticePreviewNew(id uint) (map[string]interface{}, er
 		})
 	}
 
+	// 方案2：如果文件系统扫描没有找到文件，使用附件表信息作为后备
+	if len(imageFiles) == 0 && len(pdfFiles) == 0 && len(otherFiles) == 0 {
+		// 获取通知书附件（使用TONGZHISID查询）
+		attachments, err := s.noticeDAO.GetNoticeAttachmentsByTongzhisid(notice.TONGZHISID)
+		if err == nil {
+			for _, attachment := range attachments {
+				// 检查文件是否存在
+				filePath := attachment.FilePath
+				if filePath == "" {
+					filePath = attachment.RelativePath
+				}
+
+				if filePath != "" {
+					if info, err := os.Stat(filePath); err == nil {
+						fileInfo := map[string]interface{}{
+							"name": attachment.FUJIANMC,
+							"path": filePath,
+							"size": info.Size(),
+							"type": attachment.FUJIANLX,
+						}
+
+						// 根据文件类型分类
+						ext := strings.ToLower(attachment.FUJIANLX)
+						fileName := strings.ToLower(attachment.FUJIANMC)
+
+						// 优先使用文件扩展名判断，如果FUJIANLX字段不包含点号，则从文件名提取
+						if !strings.Contains(ext, ".") && strings.Contains(fileName, ".") {
+							ext = filepath.Ext(fileName)
+						}
+
+						switch ext {
+						case ".pdf", "pdf":
+							pdfFiles = append(pdfFiles, fileInfo)
+						case ".tif", ".tiff", "tif", "tiff", ".jpg", ".jpeg", "jpg", "jpeg", ".png", "png", ".gif", "gif", ".bmp", "bmp":
+							imageFiles = append(imageFiles, fileInfo)
+						default:
+							otherFiles = append(otherFiles, fileInfo)
+						}
+					}
+				}
+			}
+		}
+	}
+
 	return map[string]interface{}{
 		"notice":     notice,
 		"imageFiles": imageFiles,
 		"pdfFiles":   pdfFiles,
 		"otherFiles": otherFiles,
 		"totalFiles": len(imageFiles) + len(pdfFiles) + len(otherFiles),
-		"version":    "filesystem_scanning",
+		"version":    "filesystem_scanning_with_fallback",
 	}, nil
 }
 

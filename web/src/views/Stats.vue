@@ -255,7 +255,7 @@ const getStats = async () => {
       otherNotices: 60
     }
   } catch (error) {
-    console.error('获取统计数据失败:', error)
+    // 获取统计数据失败，忽略错误
   }
 }
 

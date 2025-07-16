@@ -18,6 +18,14 @@
     
     <!-- 分页组件 -->
     <div v-if="showPagination" class="macos-pagination">
+      <!-- 自定义总数显示，包含选择信息 -->
+      <span class="pagination-total-info">
+        共 {{ total }} 条记录
+        <span v-if="selectedRows.length > 0" class="selected-info">
+          ，已选择 {{ selectedRows.length }} 条
+        </span>
+      </span>
+      
       <el-pagination
         :current-page="currentPage"
         :page-size="pageSize"
@@ -25,20 +33,10 @@
         :page-sizes="pageSizes"
         :small="small"
         :disabled="loading"
-        layout="total, sizes, prev, pager, next, jumper"
+        layout="sizes, prev, pager, next, jumper"
         @size-change="handleSizeChange"
         @current-change="handleCurrentChange"
-      >
-        <!-- 自定义总数显示，包含选择信息 -->
-        <template #total>
-          <span class="pagination-total-info">
-            共 {{ total }} 条记录
-            <span v-if="selectedRows.length > 0" class="selected-info">
-              ，已选择 {{ selectedRows.length }} 条
-            </span>
-          </span>
-        </template>
-      </el-pagination>
+      />
     </div>
   </div>
 </template>

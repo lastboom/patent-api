@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片预览测试</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        .test-section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        .test-image {
+            max-width: 300px;
+            max-height: 200px;
+            border: 1px solid #ccc;
+            margin: 10px 0;
+        }
+        .error {
+            color: red;
+            font-weight: bold;
+        }
+        .success {
+            color: green;
+            font-weight: bold;
+        }
+        .url-display {
+            background: #f5f5f5;
+            padding: 10px;
+            border-radius: 4px;
+            word-break: break-all;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <h1>图片预览测试</h1>
+    
+    <div class="test-section">
+        <h2>测试1：通知书详情页API</h2>
+        <button onclick="testDetailAPI()">测试详情页API</button>
+        <div id="detail-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试2：通知书预览页API</h2>
+        <button onclick="testPreviewAPI()">测试预览页API</button>
+        <div id="preview-result"></div>
+    </div>
+    
+    <div class="test-section">
+        <h2>测试3：直接访问图片URL</h2>
+        <input type="text" id="image-url" placeholder="输入图片URL" style="width: 100%;">
+        <button onclick="testImageURL()">测试图片URL</button>
+        <div id="image-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080';
+        
+        // 测试详情页API
+        async function testDetailAPI() {
+            const resultDiv = document.getElementById('detail-result');
+            resultDiv.innerHTML = '<p>正在测试详情页API...</p>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/notice/detail?id=1`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="success">✓ 详情页API调用成功</div>
+                        <p>附件数量: ${data.data.attachments.length}</p>
+                        <h4>附件列表:</h4>
+                        <ul>
+                            ${data.data.attachments.map(att => `
+                                <li>
+                                    <strong>${att.file_name}</strong> (${att.file_type})
+                                    <div class="url-display">
+                                        原始路径: ${att.file_path || att.relative_path}
+                                    </div>
+                                    ${att.file_type.toLowerCase().includes('tif') ? `
+                                        <div class="url-display">
+                                            预览URL: /api/notice/file/?path=${encodeURIComponent(att.file_path || att.relative_path)}&convert=png
+                                        </div>
+                                        <img src="${API_BASE}/api/notice/file/?path=${encodeURIComponent(att.file_path || att.relative_path)}&convert=png" 
+                                             class="test-image" 
+                                             onerror="this.nextElementSibling.style.display='block'"
+                                             onload="this.nextElementSibling.style.display='none'">
+                                        <div class="error" style="display:none;">图片加载失败</div>
+                                    ` : ''}
+                                </li>
+                            `).join('')}
+                        </ul>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="error">✗ 详情页API调用失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">✗ 详情页API调用异常: ${error.message}</div>`;
+            }
+        }
+        
+        // 测试预览页API
+        async function testPreviewAPI() {
+            const resultDiv = document.getElementById('preview-result');
+            resultDiv.innerHTML = '<p>正在测试预览页API...</p>';
+            
+            try {
+                const response = await fetch(`${API_BASE}/api/notice/preview-new?id=1`);
+                const data = await response.json();
+                
+                if (data.success) {
+                    resultDiv.innerHTML = `
+                        <div class="success">✓ 预览页API调用成功</div>
+                        <p>图片文件数量: ${data.data.imageFiles.length}</p>
+                        <p>PDF文件数量: ${data.data.pdfFiles.length}</p>
+                        <h4>图片文件列表:</h4>
+                        <ul>
+                            ${data.data.imageFiles.map(img => `
+                                <li>
+                                    <strong>${img.name}</strong> (${img.type})
+                                    <div class="url-display">
+                                        原始路径: ${img.path}
+                                    </div>
+                                    <div class="url-display">
+                                        预览URL: /api/notice/file/?path=${encodeURIComponent(img.path)}&convert=png
+                                    </div>
+                                    <img src="${API_BASE}/api/notice/file/?path=${encodeURIComponent(img.path)}&convert=png" 
+                                         class="test-image" 
+                                         onerror="this.nextElementSibling.style.display='block'"
+                                         onload="this.nextElementSibling.style.display='none'">
+                                    <div class="error" style="display:none;">图片加载失败</div>
+                                </li>
+                            `).join('')}
+                        </ul>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `<div class="error">✗ 预览页API调用失败: ${data.message}</div>`;
+                }
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">✗ 预览页API调用异常: ${error.message}</div>`;
+            }
+        }
+        
+        // 测试图片URL
+        function testImageURL() {
+            const url = document.getElementById('image-url').value;
+            const resultDiv = document.getElementById('image-result');
+            
+            if (!url) {
+                resultDiv.innerHTML = '<div class="error">请输入图片URL</div>';
+                return;
+            }
+            
+            resultDiv.innerHTML = `
+                <div class="url-display">测试URL: ${url}</div>
+                <img src="${url}" 
+                     class="test-image" 
+                     onerror="this.nextElementSibling.style.display='block'"
+                     onload="this.nextElementSibling.style.display='none'">
+                <div class="error" style="display:none;">图片加载失败</div>
+            `;
+        }
+        
+        // 页面加载时显示说明
+        window.onload = function() {
+            console.log('图片预览测试页面已加载');
+            console.log('请确保后端服务运行在 http://localhost:8080');
+        };
+    </script>
+</body>
+</html> 

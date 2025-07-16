@@ -270,7 +270,7 @@ const getStats = async () => {
     const response = await noticeApi.getStats()
     stats.value = response.data || response
   } catch (error) {
-    console.error('获取统计数据失败:', error)
+    // 获取统计数据失败，忽略错误
   }
 }
 
@@ -280,7 +280,7 @@ const getRecentNotices = async () => {
     const response = await noticeApi.getNotices({ page: 1, size: 5 })
     recentNotices.value = response.data?.notices || response.notices || []
   } catch (error) {
-    console.error('获取最近通知书失败:', error)
+    // 获取最近通知书失败，忽略错误
   }
 }
 
@@ -295,7 +295,7 @@ const checkSystemStatus = async () => {
     await healthApi.check()
     lastSyncTime.value = new Date().toLocaleTimeString('zh-CN')
   } catch (error) {
-    console.error('检查系统状态失败:', error)
+    // 检查系统状态失败，忽略错误
   }
 }
 
@@ -306,7 +306,7 @@ const getUserInfo = () => {
     try {
       currentUser.value = JSON.parse(userStr)
     } catch (error) {
-      console.error('解析用户信息失败:', error)
+      // 解析用户信息失败，忽略错误
     }
   }
 }

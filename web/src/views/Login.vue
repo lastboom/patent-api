@@ -128,7 +128,6 @@ const handleLogin = async () => {
       ElMessage.error(response.message || '登录失败')
     }
   } catch (error) {
-    console.error('登录错误:', error)
     ElMessage.error(error.message || '登录失败，请检查网络连接')
   } finally {
     loading.value = false

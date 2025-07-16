@@ -19,8 +19,9 @@ export function useNoticePreview() {
       if (noticeData.attachments && noticeData.attachments.length > 0) {
         previewData.value = transformNoticeData(noticeData)
       } else {
-        // 否则从API获取
-        await fetchPreviewData(noticeData.id, noticeData)
+        // 否则从API获取 - 兼容大小写ID字段
+        const noticeId = noticeData.id || noticeData.ID
+        await fetchPreviewData(noticeId, noticeData)
       }
     } catch (error) {
       console.error('打开预览失败:', error)
@@ -34,21 +35,100 @@ export function useNoticePreview() {
   // 从API获取预览数据
   const fetchPreviewData = async (noticeId, noticeData) => {
     try {
+      console.log('📍 fetchPreviewData 开始:', { noticeId, noticeData })
       const response = await noticeApi.getNoticePreview(noticeId)
-      if (response.data && response.data.pdfFiles && response.data.pdfFiles.length > 0) {
+      console.log('📍 API响应:', response)
+      
+      let allFiles = []
+      
+      // 收集所有文件，包括PDF和其他类型
+      if (response.data) {
+        console.log('📍 response.data:', response.data)
+        
+        // 处理pdfFiles字段
+        if (response.data.pdfFiles && response.data.pdfFiles.length > 0) {
+          console.log('📍 找到pdfFiles:', response.data.pdfFiles)
+          allFiles = allFiles.concat(response.data.pdfFiles)
+        }
+        
+        // 处理其他可能的文件字段
+        if (response.data.files && response.data.files.length > 0) {
+          console.log('📍 找到files:', response.data.files)
+          allFiles = allFiles.concat(response.data.files)
+        }
+        
+        // 处理imageFiles字段
+        if (response.data.imageFiles && response.data.imageFiles.length > 0) {
+          console.log('📍 找到imageFiles:', response.data.imageFiles)
+          allFiles = allFiles.concat(response.data.imageFiles)
+        }
+        
+        // 处理attachments字段
+        if (response.data.attachments && response.data.attachments.length > 0) {
+          console.log('📍 找到attachments:', response.data.attachments)
+          allFiles = allFiles.concat(response.data.attachments)
+        }
+        
+        // 如果直接是文件数组
+        if (Array.isArray(response.data) && response.data.length > 0) {
+          console.log('📍 response.data是数组:', response.data)
+          allFiles = allFiles.concat(response.data)
+        }
+      }
+      
+      console.log('📍 收集到的文件:', allFiles)
+      
+      if (allFiles.length > 0) {
+        const processedFiles = allFiles.map(file => {
+          const filePath = file.path || file.file_path || file.relative_path
+          const fileName = file.name || file.file_name || file.filename
+          const fileType = file.type || file.file_type || ''
+          
+          console.log('📍 处理文件:', { file, filePath, fileName, fileType })
+          
+          // 处理文件URL - 对TIF文件添加转换参数
+          let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+          
+          // 检查是否为TIF文件，需要添加转换参数
+          let ext = ''
+          if (fileType) {
+            ext = fileType.toLowerCase()
+            if (ext && !ext.startsWith('.')) {
+              ext = '.' + ext
+            }
+          } else if (fileName) {
+            const dotIndex = fileName.lastIndexOf('.')
+            if (dotIndex !== -1) {
+              ext = fileName.substring(dotIndex).toLowerCase()
+            }
+          }
+          
+          // 对TIF文件添加转换参数 - 支持多种格式
+          if (ext === '.tif' || ext === '.tiff') {
+            fileUrl += '&convert=png'
+          }
+          
+          console.log('📍 生成的文件URL:', fileUrl, '文件类型:', ext)
+          
+          return {
+            name: fileName,
+            url: fileUrl,
+            size: file.size || file.file_size || 0,
+            type: fileType
+          }
+        })
+        
         previewData.value = {
           noticeTitle: noticeData?.notice_type || '通知书预览',
           noticeType: noticeData?.notice_type || '',
           issueDate: formatDate(noticeData?.issue_date),
           status: noticeData?.status || '待处理',
-          files: response.data.pdfFiles.map(file => ({
-            name: file.name,
-            url: `/api/notice/file/?path=${encodeURIComponent(file.path)}`,
-            size: file.size || 0,
-            type: file.type || ''
-          }))
+          files: processedFiles
         }
+        
+        console.log('📍 最终预览数据:', previewData.value)
       } else {
+        console.log('📍 没有找到附件文件')
         ElMessage.warning('该通知书暂无附件文件')
         visible.value = false
       }
@@ -66,12 +146,39 @@ export function useNoticePreview() {
       noticeType: noticeData.notice_type || noticeData.tongzhislx || '',
       issueDate: formatDate(noticeData.issue_date || noticeData.fawenrq),
       status: noticeData.status || '待处理',
-      files: (noticeData.attachments || []).map(attachment => ({
-        name: attachment.file_name || attachment.filename,
-        url: `/api/notice/file/?path=${encodeURIComponent(attachment.file_path || attachment.relative_path)}`,
-        size: attachment.file_size || attachment.size || 0,
-        type: attachment.file_type || ''
-      }))
+      files: (noticeData.attachments || []).map(attachment => {
+        const filePath = attachment.file_path || attachment.relative_path
+        const fileName = attachment.file_name || attachment.filename
+        const fileType = attachment.file_type || ''
+        
+        // 处理文件URL - 对TIF文件添加转换参数
+        let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+        
+        // 检查是否为TIF文件，需要添加转换参数
+        let ext = ''
+        if (fileType) {
+          ext = fileType.toLowerCase()
+          if (ext && !ext.startsWith('.')) {
+            ext = '.' + ext
+          }
+        } else if (fileName) {
+          const dotIndex = fileName.lastIndexOf('.')
+          if (dotIndex !== -1) {
+            ext = fileName.substring(dotIndex).toLowerCase()
+          }
+        }
+        
+        if (ext === '.tif' || ext === '.tiff') {
+          fileUrl += '&convert=png'
+        }
+        
+        return {
+          name: fileName,
+          url: fileUrl,
+          size: attachment.file_size || attachment.size || 0,
+          type: fileType
+        }
+      })
     }
   }
 
@@ -93,12 +200,49 @@ export function useNoticePreview() {
       noticeType: noticeData.notice_type || '',
       issueDate: formatDate(noticeData.issue_date),
       status: noticeData.status || '待处理',
-      files: attachments.map(attachment => ({
-        name: attachment.filename || attachment.file_name,
-        url: attachment.previewUrl || `/api/notice/file/?path=${encodeURIComponent(attachment.file_path || attachment.relative_path)}`,
-        size: attachment.size || attachment.file_size || 0,
-        type: attachment.file_type || ''
-      }))
+      files: attachments.map(attachment => {
+        const filePath = attachment.file_path || attachment.relative_path
+        const fileName = attachment.filename || attachment.file_name
+        const fileType = attachment.file_type || ''
+        
+        // 如果已经有 previewUrl，直接使用
+        if (attachment.previewUrl) {
+          return {
+            name: fileName,
+            url: attachment.previewUrl,
+            size: attachment.size || attachment.file_size || 0,
+            type: fileType
+          }
+        }
+        
+        // 否则构建URL - 对TIF文件添加转换参数
+        let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+        
+        // 检查是否为TIF文件，需要添加转换参数
+        let ext = ''
+        if (fileType) {
+          ext = fileType.toLowerCase()
+          if (ext && !ext.startsWith('.')) {
+            ext = '.' + ext
+          }
+        } else if (fileName) {
+          const dotIndex = fileName.lastIndexOf('.')
+          if (dotIndex !== -1) {
+            ext = fileName.substring(dotIndex).toLowerCase()
+          }
+        }
+        
+        if (ext === '.tif' || ext === '.tiff') {
+          fileUrl += '&convert=png'
+        }
+        
+        return {
+          name: fileName,
+          url: fileUrl,
+          size: attachment.size || attachment.file_size || 0,
+          type: fileType
+        }
+      })
     }
     
     previewData.value = transformedData
@@ -140,21 +284,71 @@ export function transformAttachmentData(attachments, noticeData) {
     noticeType: noticeData?.notice_type || '',
     issueDate: formatDate(noticeData?.issue_date),
     status: noticeData?.status || '待处理',
-    files: attachments.map(attachment => ({
-      name: attachment.filename || attachment.file_name,
-      url: attachment.previewUrl || `/api/notice/file/?path=${encodeURIComponent(attachment.file_path || attachment.relative_path)}`,
-      size: attachment.size || attachment.file_size || 0,
-      type: attachment.file_type || ''
-    }))
+    files: attachments.map(attachment => {
+      const filePath = attachment.file_path || attachment.relative_path
+      const fileName = attachment.filename || attachment.file_name
+      const fileType = attachment.file_type || ''
+      
+      // 如果已经有 previewUrl，直接使用
+      if (attachment.previewUrl) {
+        return {
+          name: fileName,
+          url: attachment.previewUrl,
+          size: attachment.size || attachment.file_size || 0,
+          type: fileType
+        }
+      }
+      
+      // 否则构建URL - 对TIF文件添加转换参数
+      let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+      
+      // 检查是否为TIF文件，需要添加转换参数
+      let ext = ''
+      if (fileType) {
+        ext = fileType.toLowerCase()
+        if (ext && !ext.startsWith('.')) {
+          ext = '.' + ext
+        }
+      } else if (fileName) {
+        const dotIndex = fileName.lastIndexOf('.')
+        if (dotIndex !== -1) {
+          ext = fileName.substring(dotIndex).toLowerCase()
+        }
+      }
+      
+      if (ext === '.tif' || ext === '.tiff') {
+        fileUrl += '&convert=png'
+      }
+      
+      return {
+        name: fileName,
+        url: fileUrl,
+        size: attachment.size || attachment.file_size || 0,
+        type: fileType
+      }
+    })
   }
 }
 
 // 获取文件预览URL的工具函数
-export function getFilePreviewUrl(filePath) {
-  return `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+export function getFilePreviewUrl(filePath, fileName = '') {
+  let fileUrl = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
+  
+  // 检查是否为TIF文件，需要添加转换参数
+  if (fileName) {
+    const dotIndex = fileName.lastIndexOf('.')
+    if (dotIndex !== -1) {
+      const ext = fileName.substring(dotIndex).toLowerCase()
+      if (ext === '.tif' || ext === '.tiff') {
+        fileUrl += '&convert=png'
+      }
+    }
+  }
+  
+  return fileUrl
 }
 
 // 获取文件下载URL的工具函数
-export function getFileDownloadUrl(filePath) {
+export function getFileDownloadUrl(filePath, fileName = '') {
   return `/api/notice/file/?path=${encodeURIComponent(filePath)}&disposition=attachment`
 } 

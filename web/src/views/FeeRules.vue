@@ -293,7 +293,7 @@ const loadStats = async () => {
     const response = await feeRuleApi.getStats()
     stats.value = response.data || response
   } catch (error) {
-    console.error('加载统计数据失败:', error)
+    // 加载统计数据失败，忽略错误
   }
 }
 

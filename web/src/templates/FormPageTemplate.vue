@@ -167,7 +167,6 @@ const loadData = async () => {
     Object.assign(formData, data)
     emit('data-loaded', data)
   } catch (error) {
-    console.error('加载数据失败:', error)
     showError('加载数据失败')
   } finally {
     loading.value = false
@@ -212,7 +211,6 @@ const onSubmit = async (data) => {
       })
     }
   } catch (error) {
-    console.error('提交失败:', error)
     showError(`${isEdit.value ? '编辑' : '新增'}${props.entityName}失败`)
   } finally {
     submitLoading.value = false

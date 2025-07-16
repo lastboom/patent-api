@@ -339,7 +339,7 @@ const loadStats = async () => {
     const response = await noticeApi.getExpiredStats()
     stats.value = response.data
   } catch (error) {
-    console.error('加载统计数据失败:', error)
+    // 加载统计数据失败，忽略错误
   }
 }
 

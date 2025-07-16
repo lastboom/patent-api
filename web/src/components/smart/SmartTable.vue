@@ -259,7 +259,15 @@ const handleActionClick = (row, action) => {
 <style scoped>
 .table-actions {
   display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
+  gap: 4px;
+  flex-wrap: nowrap;
+  align-items: center;
+}
+
+.table-actions .el-button {
+  padding: 0 8px;
+  font-size: 12px;
+  height: 24px;
+  white-space: nowrap;
 }
 </style> 

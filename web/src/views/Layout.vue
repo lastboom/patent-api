@@ -343,7 +343,7 @@ const loadUserInfo = async () => {
       username: 'admin'
     }
   } catch (error) {
-    console.error('加载用户信息失败:', error)
+    // 加载用户信息失败，忽略错误
   }
 }
 
@@ -399,8 +399,6 @@ const handleGlobalMouseMove = (e) => {
   
   // 检查鼠标是否在底部区域
   if (e.clientY >= windowHeight - bottomThreshold) {
-    console.log('鼠标移动到底部区域，重新显示dock')
-    
     // 使用与气泡点击相同的方式恢复dock
     isDockCollapsed.value = false
     dockEdgePosition.value = 'bottom'
@@ -435,11 +433,7 @@ const showDock = () => {
     return
   }
   
-  console.log('🔍 showDock 触发:', { 
-    isTemporaryHidden: isTemporaryHidden.value, 
-    isDockCollapsed: isDockCollapsed.value,
-    isDockVisible: isDockVisible.value 
-  })
+  // showDock 触发
   
   // 停止任何正在进行的隐藏定时器
   stopAutoHideTimer()
@@ -468,11 +462,7 @@ const showDock = () => {
 }
 
 const hideDock = () => {
-  console.log('🔍 hideDock 触发:', { 
-    isTemporaryHidden: isTemporaryHidden.value, 
-    isDockCollapsed: isDockCollapsed.value,
-    isHoveringDock: isHoveringDock.value 
-  })
+  // hideDock 触发
   
   // 如果是临时隐藏状态，不要自动隐藏
   if (isTemporaryHidden.value) return
@@ -495,14 +485,12 @@ const hideDock = () => {
 
 // 优化的 Dock 鼠标事件处理
 const handleDockMouseEnter = () => {
-  console.log('🖱️ Dock 鼠标进入')
   isHoveringDock.value = true
   isDockVisible.value = true
   stopAutoHideTimer()
 }
 
 const handleDockMouseLeave = () => {
-  console.log('🖱️ Dock 鼠标离开')
   isHoveringDock.value = false
   
   // 延迟启动隐藏定时器，避免快速切换
@@ -690,7 +678,6 @@ const getCurrentUser = async () => {
       localStorage.setItem('user', JSON.stringify(response.data))
     }
   } catch (error) {
-    console.error('获取用户信息失败:', error)
     logout()
   }
 }
@@ -718,7 +705,7 @@ const logout = async () => {
     try {
       await authApi.logout()
     } catch (error) {
-      console.error('登出API调用失败:', error)
+      // 登出API调用失败，忽略错误
     }
 
     localStorage.removeItem('token')
@@ -763,17 +750,10 @@ const checkDockEdgePosition = () => {
     height: 60  // dock的估计高度
   }
   
-  console.log('=== 边缘检测调试 ===')
-  console.log('窗口宽度:', windowWidth)
-  console.log('dock位置:', dockRect.x, dockRect.y)
-  console.log('dock实际宽度:', actualWidth)
-  console.log('dock右边缘:', dockRect.x + dockRect.width)
-  console.log('右边缘阈值:', windowWidth - edgeThreshold)
-  console.log('距离右边缘:', windowWidth - (dockRect.x + dockRect.width))
+  // 边缘检测调试信息已移除
   
   // 检查是否靠近左边缘
   if (dockRect.x < edgeThreshold) {
-    console.log('触发左边缘检测')
     dockEdgePosition.value = 'left'
     isDockCollapsed.value = true
     // 确保气泡显示在左边缘
@@ -784,20 +764,12 @@ const checkDockEdgePosition = () => {
     // 确保气泡保持显示状态
     isDockVisible.value = true
     
-    // 调试气泡显示状态
-    console.log('气泡显示状态检查:')
-    console.log('isDockCollapsed:', isDockCollapsed.value)
-    console.log('isDockVisible:', isDockVisible.value)
-    console.log('isTemporaryHidden:', isTemporaryHidden.value)
-    console.log('应该显示气泡:', isDockCollapsed.value && isDockVisible.value && !isTemporaryHidden.value)
-    
     return
   }
   
   // 检查是否靠近右边缘 - 使用距离右边缘的距离来判断
   const distanceToRightEdge = windowWidth - (dockRect.x + dockRect.width)
   if (distanceToRightEdge < edgeThreshold) {
-    console.log('触发右边缘检测，距离右边缘:', distanceToRightEdge)
     dockEdgePosition.value = 'right'
     isDockCollapsed.value = true
     // 确保气泡显示在右边缘
@@ -808,18 +780,10 @@ const checkDockEdgePosition = () => {
     // 确保气泡保持显示状态
     isDockVisible.value = true
     
-    // 调试气泡显示状态
-    console.log('气泡显示状态检查:')
-    console.log('isDockCollapsed:', isDockCollapsed.value)
-    console.log('isDockVisible:', isDockVisible.value)
-    console.log('isTemporaryHidden:', isTemporaryHidden.value)
-    console.log('应该显示气泡:', isDockCollapsed.value && isDockVisible.value && !isTemporaryHidden.value)
-    
     return
   }
   
   // 不靠近边缘，显示完整dock
-  console.log('不靠近边缘，显示完整dock')
   dockEdgePosition.value = 'bottom'
   isDockCollapsed.value = false
 }
@@ -896,13 +860,6 @@ const startAutoHideTimer = () => {
   
   // 设置新的定时器，3秒后检查是否需要自动隐藏
   autoHideTimer.value = setTimeout(() => {
-    console.log('🔥 自动隐藏定时器触发，检查dock位置')
-    console.log('当前dock状态:', {
-      position: dockPosition.value,
-      collapsed: isDockCollapsed.value,
-      visible: isDockVisible.value,
-      temporaryHidden: isTemporaryHidden.value
-    })
     checkDockEdgePosition()
   }, 3000)
 }
@@ -1223,6 +1180,8 @@ const debouncedHideDock = debounce(hideDock, 150)
   background: white;
   overflow: hidden;
   z-index: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .window-header {
@@ -1232,6 +1191,7 @@ const debouncedHideDock = debounce(hideDock, 150)
   align-items: center;
   padding: 0 16px;
   border-bottom: 1px solid #e0e0e0;
+  flex-shrink: 0;
 }
 
 .window-controls {
@@ -1264,9 +1224,12 @@ const debouncedHideDock = debounce(hideDock, 150)
 }
 
 .window-content {
-  height: 100%;
+  flex: 1;
   overflow-y: auto;
   background: #f8f9fa;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
 }
 
 /* macOS风格的Dock */

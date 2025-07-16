@@ -315,7 +315,6 @@ const getAgents = async () => {
     pagination.page = res.page || 1
     pagination.pageSize = res.pageSize || 20
   } catch (error) {
-    console.error('获取代理人列表失败:', error)
     showError('获取代理人列表失败')
     agents.value = []
     total.value = 0
@@ -330,7 +329,7 @@ const getStats = async () => {
     const response = await agentApi.getAgentStats()
     stats.value = response.data || response
   } catch (error) {
-    console.error('获取统计信息失败:', error)
+    // 获取统计信息失败，忽略错误
   }
 }
 
@@ -380,7 +379,6 @@ const deleteAgent = async (row) => {
     refreshData()
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('删除代理人失败:', error)
       showError('删除代理人失败')
     }
   }
@@ -406,7 +404,6 @@ const submitForm = async () => {
     refreshData()
   } catch (error) {
     if (error.message) {
-      console.error('提交表单失败:', error)
       showError('操作失败')
     }
   } finally {

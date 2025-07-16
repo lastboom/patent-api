@@ -616,7 +616,6 @@ const confirmBatchStatusUpdate = async () => {
     loadData()
     loadStats()
   } catch (error) {
-    console.error('批量修改状态失败:', error)
     ElMessage.error('批量修改状态失败')
   } finally {
     batchStatusLoading.value = false
@@ -636,23 +635,18 @@ const loadStats = async () => {
       stats.value = response.data
     }
   } catch (error) {
-    console.error('加载统计数据失败:', error)
+    // 加载统计数据失败，忽略错误
   }
 }
 
 // 查看详情
 const handleViewDetail = (row) => {
-  console.log('=== handleViewDetail 被调用 ===')
-  console.log('row:', row)
-  console.log('row.id:', row.id)
-  console.log('准备跳转到:', `/notices/${row.id}`)
-  
   router.push(`/notices/${row.id}`)
     .then(() => {
-      console.log('路由跳转成功')
+      // 路由跳转成功
     })
     .catch(error => {
-      console.error('路由跳转失败:', error)
+      // 路由跳转失败，忽略错误
     })
 }
 
@@ -667,26 +661,18 @@ const handleCustomAction = (action, row) => {
 
 // 处理表格操作
 const handleActionClick = (row, action) => {
-  console.log('=== handleActionClick 被调用 ===')
-  console.log('row:', row)
-  console.log('action:', action)
-  console.log('action.key:', action.key)
-  
   switch (action.key) {
     case 'view':
-      console.log('执行查看操作')
       handleViewDetail(row)
       break
     case 'preview':
-      console.log('执行预览操作')
       handlePDFPreview(row)
       break
     case 'status':
-      console.log('执行状态修改操作')
       handleUpdateStatus(row)
       break
     default:
-      console.log('未知操作:', action.key)
+      // 未知操作
   }
 }
 
@@ -737,7 +723,6 @@ const handleUpdateStatus = (row) => {
                   handleRefresh()
                   done()
                 }).catch(error => {
-                  console.error('修改状态失败:', error)
                   ElMessage.error('修改状态失败')
                   instance.confirmButtonLoading = false
                   instance.confirmButtonText = '确定'
@@ -758,7 +743,7 @@ const handleUpdateStatus = (row) => {
     )
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('操作失败:', error)
+      // 操作失败，忽略错误
     }
   }
 }
@@ -794,7 +779,6 @@ const fetchNoticePreview = async (noticeId, noticeData) => {
       ElMessage.warning('该通知书暂无附件文件')
     }
   } catch (error) {
-    console.error('获取通知书预览失败:', error)
     ElMessage.error('获取通知书预览失败')
   }
 }
@@ -903,11 +887,10 @@ const fullscreenPreview = () => {
 };
 
 const handleImageLoad = () => {
-  console.log('图片加载成功');
+  // 图片加载成功
 };
 
 const handleImageError = (e) => {
-  console.error('图片加载失败:', e);
   ElMessage.error('图片加载失败');
 };
 
@@ -928,7 +911,7 @@ onMounted(() => {
     try {
       columnSettings.value = JSON.parse(savedSettings)
     } catch (error) {
-      console.error('解析字段设置失败:', error)
+      // 解析字段设置失败，忽略错误
     }
   }
 })

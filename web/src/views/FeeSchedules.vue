@@ -427,7 +427,7 @@ const loadStats = async () => {
     const response = await feeScheduleApi.getStats()
     stats.value = response.data
   } catch (error) {
-    console.error('加载统计数据失败:', error)
+    // 加载统计数据失败，忽略错误
   }
 }
 

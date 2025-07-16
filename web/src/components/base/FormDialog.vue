@@ -106,7 +106,7 @@ const handleConfirm = async () => {
     await formRef.value.validate()
     emit('confirm', props.formData)
   } catch (error) {
-    console.error('表单验证失败:', error)
+    // 表单验证失败，忽略错误
   }
 }
 

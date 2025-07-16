@@ -299,7 +299,7 @@ const loadStats = async () => {
     const response = await feeReminderApi.getStats()
     stats.value = response.data || response
   } catch (error) {
-    console.error('加载统计数据失败:', error)
+    // 加载统计数据失败，忽略错误
   }
 }
 
@@ -337,7 +337,6 @@ const getPendingReminders = async () => {
     const pendingList = response.data || response
     showSuccess(`找到 ${pendingList.length} 条待发送提醒`)
   } catch (error) {
-    console.error('获取待发送提醒失败:', error)
     showError('获取待发送提醒失败')
   }
 }
@@ -349,7 +348,6 @@ const sendReminder = async (row) => {
     showSuccess('提醒发送成功')
     loadStats()
   } catch (error) {
-    console.error('发送提醒失败:', error)
     showError('发送提醒失败')
   }
 }
@@ -362,7 +360,6 @@ const batchSendReminders = async () => {
     showSuccess(`批量发送完成，共发送 ${sentCount} 条提醒`)
     loadStats()
   } catch (error) {
-    console.error('批量发送失败:', error)
     showError('批量发送失败')
   }
 }

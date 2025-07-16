@@ -49,9 +49,9 @@ const handleAction = (action) => {
 <style scoped>
 .macos-actions {
   display: flex;
-  gap: 6px; /* 减少按钮间距 */
+  gap: 4px; /* 进一步减少按钮间距 */
   align-items: center;
-  flex-wrap: wrap;
+  flex-wrap: nowrap; /* 禁止换行 */
   min-height: 24px; /* 减少最小高度 */
 }
 

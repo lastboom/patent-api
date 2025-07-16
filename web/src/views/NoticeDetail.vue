@@ -285,8 +285,6 @@
 </template>
 
 <script setup>
-console.log('=== NoticeDetail.vue 组件开始加载 ===')
-
 import { ref, onMounted, computed, onUnmounted, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { ElMessage } from 'element-plus'
@@ -295,10 +293,7 @@ import { ArrowLeft, View, Download, Document, InfoFilled, FolderOpened, Papercli
 import { NoticePreview } from '@/components'
 import { useNoticePreview } from '@/composables/useNoticePreview'
 
-console.log('=== NoticeDetail.vue imports完成 ===')
-
 const route = useRoute()
-console.log('=== NoticeDetail.vue route对象:', route)
 
 // 使用预览组合式函数
 const { 
@@ -396,8 +391,6 @@ const otherAttachments = computed(() => {
 
 // 获取通知书详情
 const getNoticeDetail = async () => {
-  console.log('开始获取通知书详情, 路由参数:', route.params.id)
-  
   // 清空之前的数据
   notice.value = null
   attachments.value = []
@@ -405,7 +398,6 @@ const getNoticeDetail = async () => {
   loading.value = true
   try {
     const response = await noticeApi.getNoticeDetail(route.params.id)
-    console.log('详情API完整响应:', response) // 调试日志
     
     // 处理不同的响应格式
     let data = response
@@ -413,14 +405,10 @@ const getNoticeDetail = async () => {
       data = response.data
     }
     
-    console.log('处理后的data:', data) // 调试日志
-    
     // 确保正确获取通知书和附件数据
     if (data.notice) {
       notice.value = data.notice
-      console.log('通知书数据:', notice.value)
     } else {
-      console.warn('未找到notice字段，使用原始数据')
       notice.value = data
     }
     
@@ -432,22 +420,11 @@ const getNoticeDetail = async () => {
         size: attachment.file_size || attachment.size,
         previewUrl: getAttachmentPreviewUrl(attachment)
       }))
-      console.log('附件数据:', attachments.value)
     } else {
-      console.warn('未找到attachments字段')
       attachments.value = []
     }
     
-    // 验证关键字段
-    console.log('关键字段检查:', {
-      notice_number: notice.value?.notice_number,
-      notice_type: notice.value?.notice_type,
-      invention_title: notice.value?.invention_title,
-      attachments_count: attachments.value?.length
-    })
-    
   } catch (error) {
-    console.error('获取通知书详情失败:', error)
     ElMessage.error('获取通知书详情失败')
     
     // 确保在出错时也有一些显示内容
@@ -464,11 +441,8 @@ const getNoticeDetail = async () => {
 
 // 预览文件
 const previewFile = (attachment) => {
-  console.log('预览文件:', attachment)
-  
   const filePath = attachment.file_path || attachment.relative_path
   if (!filePath) {
-    console.error('文件路径不存在:', attachment)
     ElMessage.warning('文件路径不存在')
     return
   }
@@ -481,26 +455,19 @@ const previewFile = (attachment) => {
     ext = '.' + ext
   }
   
-  console.log('文件扩展名:', ext, '原始类型:', attachment.file_type, '文件路径:', filePath)
-  
   // 构建预览URL
   if (ext === '.tif' || ext === '.tiff') {
     // TIF文件转换为PNG预览
     previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}&convert=png`
-    console.log('TIF文件预览URL:', previewUrl.value)
   } else if (ext === '.pdf') {
     // PDF文件直接预览
     previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
-    console.log('PDF文件预览URL:', previewUrl.value)
   } else if (['.jpg', '.jpeg', '.png', '.gif', '.bmp'].includes(ext)) {
     // 图片文件直接预览
     previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
-    console.log('图片文件预览URL:', previewUrl.value)
   } else {
     // 对于其他文件类型，也尝试直接预览
-    console.warn('未知文件类型，尝试直接预览:', ext)
     previewUrl.value = `/api/notice/file/?path=${encodeURIComponent(filePath)}`
-    console.log('其他文件预览URL:', previewUrl.value)
   }
   
   previewVisible.value = true
@@ -619,26 +586,19 @@ const getAttachmentPreviewUrl = (attachment) => {
 
 // 处理图片加载错误
 const handleImageError = (event) => {
-  console.error('图片加载失败:', event.target.src)
   event.target.style.display = 'none'
 }
 
 // 处理预览错误
 const handlePreviewError = (event) => {
-  console.error('预览失败:', event.target.src)
   ElMessage.error('文件预览失败，请尝试下载后查看')
 }
 
 onMounted(() => {
-  console.log('=== NoticeDetail onMounted ===')
-  console.log('route.params:', route.params)
-  console.log('route.params.id:', route.params.id)
-  console.log('route.fullPath:', route.fullPath)
-  
   if (route.params.id) {
     getNoticeDetail()
   } else {
-    console.error('路由参数 id 不存在!')
+    ElMessage.error('路由参数 id 不存在!')
   }
   
   // 初始化预览高度
@@ -651,7 +611,6 @@ onMounted(() => {
 // 监听路由参数变化，当从一个详情页跳转到另一个详情页时重新加载数据
 watch(() => route.params.id, (newId, oldId) => {
   if (newId && newId !== oldId) {
-    console.log('路由参数变化:', { newId, oldId })
     getNoticeDetail()
   }
 }, { immediate: false })
@@ -659,7 +618,6 @@ watch(() => route.params.id, (newId, oldId) => {
 // 也监听整个路由对象的变化，确保能捕获到所有路由变化
 watch(() => route.fullPath, (newPath, oldPath) => {
   if (newPath !== oldPath && newPath.includes('/notices/')) {
-    console.log('路由路径变化:', { newPath, oldPath })
     // 确保路由参数存在
     if (route.params.id) {
       getNoticeDetail()

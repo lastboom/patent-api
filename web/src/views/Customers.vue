@@ -394,7 +394,6 @@ const getCustomers = async () => {
     pagination.page = res.page || 1
     pagination.pageSize = res.pageSize || 20
   } catch (error) {
-    console.error('获取客户列表失败:', error)
     showError('获取客户列表失败')
     customers.value = []
     total.value = 0
@@ -409,7 +408,7 @@ const getStats = async () => {
     const response = await customerApi.getCustomerStats()
     stats.value = response.data || response
   } catch (error) {
-    console.error('获取统计信息失败:', error)
+    // 获取统计信息失败，忽略错误
   }
 }
 
@@ -459,7 +458,6 @@ const deleteCustomer = async (row) => {
     refreshData()
   } catch (error) {
     if (error !== 'cancel') {
-      console.error('删除客户失败:', error)
       showError('删除客户失败')
     }
   }
@@ -485,7 +483,6 @@ const submitForm = async () => {
     refreshData()
   } catch (error) {
     if (error.message) {
-      console.error('提交表单失败:', error)
       showError('操作失败')
     }
   } finally {

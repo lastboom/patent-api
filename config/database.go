@@ -133,7 +133,7 @@ func InitDB() (*gorm.DB, error) {
 func autoMigrate(db *gorm.DB) error {
 	log.Println("🔄 开始数据库表迁移...")
 
-	// 迁移所有模型 - 对应数据库的23个表（增加5个用户认证表）
+	// 迁移所有模型 - 对应数据库的25个表（包含7个通知模块表、5个认证表和2个统一提醒表）
 	err := db.AutoMigrate(
 		// 核心通知书相关表 (统一版本)
 		&model.PatentNotice{},     // patent_notices
@@ -167,12 +167,236 @@ func autoMigrate(db *gorm.DB) error {
 		&model.UserLoginLog{},   // user_login_logs
 		&model.Permission{},     // permissions
 		&model.RolePermission{}, // role_permissions
+
+		// 统一提醒系统相关表 (新增2个表)
+		&model.UnifiedReminderRule{},   // unified_reminder_rules
+		&model.UnifiedReminderRecord{}, // unified_reminder_records
 	)
 	if err != nil {
 		return err
 	}
 
-	log.Println("✅ 数据库表迁移完成 - 共迁移23个表（包含7个通知模块表和5个认证表）")
+	log.Println("✅ 数据库表迁移完成 - 共迁移25个表（包含7个通知模块表、5个认证表和2个统一提醒表）")
+
+	// 初始化统一提醒系统默认规则
+	if err := InitializeUnifiedReminderRules(db); err != nil {
+		log.Printf("⚠️ 初始化统一提醒规则失败: %v", err)
+	} else {
+		log.Println("✅ 统一提醒系统默认规则已初始化")
+	}
+
+	return nil
+}
+
+// InitializeUnifiedReminderRules 初始化统一提醒系统默认规则
+func InitializeUnifiedReminderRules(db *gorm.DB) error {
+	// 检查是否已有规则数据
+	var count int64
+	if err := db.Model(&model.UnifiedReminderRule{}).Count(&count).Error; err != nil {
+		return fmt.Errorf("检查规则数据失败: %v", err)
+	}
+
+	// 如果已有规则数据，跳过初始化
+	if count > 0 {
+		log.Printf("📋 统一提醒规则已存在 %d 条记录，跳过初始化", count)
+		return nil
+	}
+
+	// 默认规则数据
+	defaultRules := []model.UnifiedReminderRule{
+		// 缴费提醒规则（仅适用于专利缴费相关）
+		{
+			RuleName:          "年费缴费提醒",
+			RuleCode:          "fee_annual_reminder",
+			ReminderType:      model.ReminderTypeFee,
+			Category:          model.ReminderCategoryAnnualFee,
+			TriggerCondition:  `{"keywords": ["年费", "维持费"], "notice_types": []}`,
+			AdvanceDays:       30,
+			Priority:          model.ReminderPriorityHigh,
+			NotificationTypes: "email,sms,system",
+			IsActive:          true,
+			Description:       "专利年费缴费提醒，提前30天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "维持费缴费提醒",
+			RuleCode:          "fee_maintenance_reminder",
+			ReminderType:      model.ReminderTypeFee,
+			Category:          model.ReminderCategoryMaintenanceFee,
+			TriggerCondition:  `{"keywords": ["维持费"], "notice_types": []}`,
+			AdvanceDays:       30,
+			Priority:          model.ReminderPriorityHigh,
+			NotificationTypes: "email,sms,system",
+			IsActive:          true,
+			Description:       "专利维持费缴费提醒，提前30天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "滞纳金提醒",
+			RuleCode:          "fee_late_reminder",
+			ReminderType:      model.ReminderTypeFee,
+			Category:          model.ReminderCategoryLateFee,
+			TriggerCondition:  `{"keywords": ["滞纳金"], "notice_types": []}`,
+			AdvanceDays:       0,
+			Priority:          model.ReminderPriorityCritical,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "专利缴费滞纳金提醒，立即通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "恢复费提醒",
+			RuleCode:          "fee_restoration_reminder",
+			ReminderType:      model.ReminderTypeFee,
+			Category:          model.ReminderCategoryRestorationFee,
+			TriggerCondition:  `{"keywords": ["恢复费"], "notice_types": []}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "专利恢复费提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "申请费提醒",
+			RuleCode:          "fee_application_reminder",
+			ReminderType:      model.ReminderTypeFee,
+			Category:          model.ReminderCategoryApplicationFee,
+			TriggerCondition:  `{"keywords": ["申请费"], "notice_types": []}`,
+			AdvanceDays:       15,
+			Priority:          model.ReminderPriorityNormal,
+			NotificationTypes: "email,system",
+			IsActive:          true,
+			Description:       "专利申请费提醒，提前15天通知",
+			CreatedBy:         "system",
+		},
+
+		// 通知书提醒规则（基于通知书代码和类型）
+		{
+			RuleName:          "复审请求受理通知书答复提醒",
+			RuleCode:          "notice_200905_response",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"notice_codes": ["200905"], "keywords": ["复审请求受理通知书"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "复审请求受理通知书将在发文日+2个月到期，请及时处理",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "视为放弃取得专利权通知书转发告知",
+			RuleCode:          "notice_200601_forward",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryForward,
+			TriggerCondition:  `{"notice_codes": ["200601"], "keywords": ["视为放弃取得专利权通知书"]}`,
+			AdvanceDays:       0,
+			Priority:          model.ReminderPriorityNormal,
+			NotificationTypes: "email,system",
+			IsActive:          true,
+			Description:       "视为放弃取得专利权通知书，请选择转发渠道进行转发",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "退款审批通知书转发提醒",
+			RuleCode:          "notice_200027_forward_urgent",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryForward,
+			TriggerCondition:  `{"notice_codes": ["200027"], "keywords": ["退款审批通知书"]}`,
+			AdvanceDays:       0,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "退款审批通知书，立即提醒并转发",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "审查意见通知书答复提醒",
+			RuleCode:          "notice_examination_response",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"keywords": ["审查意见通知书", "第一次审查意见", "第二次审查意见", "第三次审查意见"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "审查意见通知书答复期限提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "补正通知书答复提醒",
+			RuleCode:          "notice_correction_response",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"keywords": ["补正通知书", "补正"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "补正通知书答复期限提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "驳回通知书答复提醒",
+			RuleCode:          "notice_rejection_response",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"keywords": ["驳回决定", "驳回通知书"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityUrgent,
+			NotificationTypes: "email,sms,wechat,system",
+			IsActive:          true,
+			Description:       "驳回通知书答复期限提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "办理登记手续通知书提醒",
+			RuleCode:          "notice_registration_reminder",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"keywords": ["办理登记手续通知书"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityHigh,
+			NotificationTypes: "email,sms,system",
+			IsActive:          true,
+			Description:       "办理登记手续通知书提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "缴费通知书提醒",
+			RuleCode:          "notice_payment_reminder",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryResponse,
+			TriggerCondition:  `{"keywords": ["缴费通知书"]}`,
+			AdvanceDays:       7,
+			Priority:          model.ReminderPriorityHigh,
+			NotificationTypes: "email,sms,system",
+			IsActive:          true,
+			Description:       "缴费通知书提醒，提前7天通知",
+			CreatedBy:         "system",
+		},
+		{
+			RuleName:          "其他通知书告知提醒",
+			RuleCode:          "notice_other_inform",
+			ReminderType:      model.ReminderTypeNotice,
+			Category:          model.ReminderCategoryInform,
+			TriggerCondition:  `{"keywords": []}`,
+			AdvanceDays:       0,
+			Priority:          model.ReminderPriorityNormal,
+			NotificationTypes: "email,system",
+			IsActive:          true,
+			Description:       "其他通知书告知提醒，立即通知",
+			CreatedBy:         "system",
+		},
+	}
+
+	// 批量插入默认规则
+	if err := db.Create(&defaultRules).Error; err != nil {
+		return fmt.Errorf("插入默认规则失败: %v", err)
+	}
+
+	log.Printf("📋 成功插入 %d 条统一提醒默认规则", len(defaultRules))
 	return nil
 }
 

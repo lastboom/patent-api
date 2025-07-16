@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>前端调试测试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { background: #f5f5f5; padding: 10px; margin: 10px 0; border-radius: 3px; white-space: pre-wrap; }
+        button { padding: 10px 15px; margin: 5px; cursor: pointer; }
+        .error { color: red; }
+        .success { color: green; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>前端API调试测试</h1>
+        
+        <div class="test-section">
+            <h3>测试统一提醒API</h3>
+            <button onclick="testUnifiedReminders()">测试提醒记录API</button>
+            <button onclick="testUnifiedRules()">测试规则API</button>
+            <div id="unifiedResult" class="result"></div>
+        </div>
+        
+        <div class="test-section">
+            <h3>测试旧缴费提醒API</h3>
+            <button onclick="testFeeReminders()">测试旧缴费提醒API</button>
+            <div id="feeResult" class="result"></div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api';
+        
+        async function apiCall(endpoint, options = {}) {
+            try {
+                const response = await fetch(`${API_BASE}${endpoint}`, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+                
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+                
+                return await response.json();
+            } catch (error) {
+                console.error('API调用失败:', error);
+                throw error;
+            }
+        }
+        
+        async function testUnifiedReminders() {
+            const resultDiv = document.getElementById('unifiedResult');
+            resultDiv.textContent = '正在测试...';
+            
+            try {
+                const response = await apiCall('/unified-reminders?page=1&page_size=5');
+                resultDiv.innerHTML = `
+                    <div class="success">✅ 统一提醒API调用成功</div>
+                    <div>响应结构: ${JSON.stringify(response, null, 2)}</div>
+                    <div>提醒记录数量: ${response.data?.list?.length || 0}</div>
+                    <div>总记录数: ${response.data?.total || 0}</div>
+                    <div>统计数据: ${JSON.stringify(response.data?.stats, null, 2)}</div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 统一提醒API调用失败: ${error.message}</div>`;
+            }
+        }
+        
+        async function testUnifiedRules() {
+            const resultDiv = document.getElementById('unifiedResult');
+            resultDiv.textContent = '正在测试规则API...';
+            
+            try {
+                const response = await apiCall('/unified-reminders/rules');
+                resultDiv.innerHTML = `
+                    <div class="success">✅ 统一提醒规则API调用成功</div>
+                    <div>响应结构: ${JSON.stringify(response, null, 2)}</div>
+                    <div>规则数量: ${response.data?.length || 0}</div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 统一提醒规则API调用失败: ${error.message}</div>`;
+            }
+        }
+        
+        async function testFeeReminders() {
+            const resultDiv = document.getElementById('feeResult');
+            resultDiv.textContent = '正在测试旧API...';
+            
+            try {
+                const response = await apiCall('/fee-reminder/list?page=1&page_size=5');
+                resultDiv.innerHTML = `
+                    <div class="success">✅ 旧缴费提醒API调用成功</div>
+                    <div>响应结构: ${JSON.stringify(response, null, 2)}</div>
+                `;
+            } catch (error) {
+                resultDiv.innerHTML = `<div class="error">❌ 旧缴费提醒API调用失败: ${error.message}</div>`;
+            }
+        }
+    </script>
+</body>
+</html> 

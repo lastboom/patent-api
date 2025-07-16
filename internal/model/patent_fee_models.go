@@ -322,19 +322,28 @@ func (NotificationStatistics) TableName() string {
 	return "notification_statistics"
 }
 
+// NoticeReminderType 通知书提醒类型
+type NoticeReminderType string
+
+const (
+	NoticeReminderTypeForward NoticeReminderType = "forward" // 转发提醒
+	NoticeReminderTypeTime    NoticeReminderType = "time"    // 时间提醒（发文日+2个月）
+	NoticeReminderTypeInform  NoticeReminderType = "inform"  // 转发告知
+)
+
 // NoticeReminderRule 通知书费用提醒规则
 type NoticeReminderRule struct {
-	ID          uint      `gorm:"primaryKey;autoIncrement" json:"id"`
-	NoticeType  string    `gorm:"column:notice_type;size:100;index;comment:通知书类型" json:"notice_type"`
-	RuleCode    string    `gorm:"column:rule_code;size:50;uniqueIndex;comment:规则代码" json:"rule_code"`
-	RuleName    string    `gorm:"column:rule_name;size:100;comment:规则名称" json:"rule_name"`
-	BaseMonths  int       `gorm:"column:base_months;comment:基础月数" json:"base_months"`
-	BaseDays    int       `gorm:"column:base_days;comment:基础天数" json:"base_days"`
-	IsActive    bool      `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
-	Priority    int       `gorm:"column:priority;default:0;comment:优先级" json:"priority"`
-	Description string    `gorm:"column:description;type:text;comment:规则描述" json:"description"`
-	CreatedAt   time.Time `gorm:"autoCreateTime" json:"created_at"`
-	UpdatedAt   time.Time `gorm:"autoUpdateTime" json:"updated_at"`
+	ID           uint               `gorm:"primaryKey;autoIncrement" json:"id"`
+	NoticeCode   string             `gorm:"column:notice_code;size:10;uniqueIndex;comment:通知书编码" json:"notice_code"`
+	NoticeName   string             `gorm:"column:notice_name;size:255;comment:通知书名称" json:"notice_name"`
+	ReminderType NoticeReminderType `gorm:"column:reminder_type;size:20;comment:提醒类型" json:"reminder_type"`
+	BaseMonths   int                `gorm:"column:base_months;default:0;comment:基础月数" json:"base_months"`
+	BaseDays     int                `gorm:"column:base_days;default:0;comment:基础天数" json:"base_days"`
+	IsActive     bool               `gorm:"column:is_active;default:true;comment:是否启用" json:"is_active"`
+	Priority     int                `gorm:"column:priority;default:0;comment:优先级" json:"priority"`
+	Description  string             `gorm:"column:description;type:text;comment:规则描述" json:"description"`
+	CreatedAt    time.Time          `gorm:"autoCreateTime" json:"created_at"`
+	UpdatedAt    time.Time          `gorm:"autoUpdateTime" json:"updated_at"`
 }
 
 func (NoticeReminderRule) TableName() string {

@@ -86,6 +86,12 @@ const routes = [
         name: 'FeeReminders',
         component: () => import('@/views/FeeReminders.vue'),
         meta: { title: '缴费提醒管理', requiresAuth: true }
+      },
+      {
+        path: 'unified-reminders',
+        name: 'UnifiedReminders',
+        component: () => import('@/views/UnifiedReminders.vue'),
+        meta: { title: '统一提醒系统', requiresAuth: true }
       }
     ]
   }

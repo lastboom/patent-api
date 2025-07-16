@@ -1,17 +1,5 @@
 <template>
-  <ListPageTemplate
-    title="缴费提醒管理"
-    :header-icon="Bell"
-    entity-name="缴费提醒"
-    :api-service="feeReminderApi"
-    :columns="columns"
-    :search-filters="searchFilters"
-    :default-form-data="defaultFormData"
-    :form-rules="formRules"
-    :actions="actions"
-    @action="handleAction"
-    @action-click="handleActionClick"
-  >
+  <PageContainer title="统一提醒管理" :header-icon="Bell">
     <!-- 统计卡片 -->
     <template #stats>
       <StatCard
@@ -40,892 +28,814 @@
       />
     </template>
 
-    <!-- 表单字段 -->
-    <template #form="{ formData }">
-      <el-form-item label="申请编号" prop="shenqingbh">
-        <el-input v-model="formData.shenqingbh" placeholder="请输入申请编号" />
-      </el-form-item>
-      <el-form-item label="提醒类型" prop="reminder_type">
-        <el-select v-model="formData.reminder_type" placeholder="请选择提醒类型">
-          <el-option label="缴费提醒" value="payment" />
-          <el-option label="年费提醒" value="annual_fee" />
-          <el-option label="到期提醒" value="expiry" />
-        </el-select>
-      </el-form-item>
-      <el-form-item label="提醒时间" prop="reminder_date">
-        <el-date-picker
-          v-model="formData.reminder_date"
-          type="datetime"
-          placeholder="请选择提醒时间"
-          value-format="YYYY-MM-DD HH:mm:ss"
-        />
-      </el-form-item>
-      <el-form-item label="提醒内容" prop="reminder_content">
-        <el-input
-          v-model="formData.reminder_content"
-          type="textarea"
-          :rows="3"
-          placeholder="请输入提醒内容"
-        />
-      </el-form-item>
-      <el-form-item label="联系方式" prop="contact_info">
-        <el-input v-model="formData.contact_info" placeholder="请输入联系方式" />
-      </el-form-item>
-      <el-form-item label="状态" prop="status">
-        <el-radio-group v-model="formData.status">
-          <el-radio label="pending">待发送</el-radio>
-          <el-radio label="sent">已发送</el-radio>
-          <el-radio label="read">已读取</el-radio>
-          <el-radio label="ignored">已忽略</el-radio>
-        </el-radio-group>
-      </el-form-item>
+    <!-- 操作按钮 -->
+    <template #actions>
+      <ActionButtons
+        :actions="actionButtons"
+        @action="handleActionClick"
+      />
     </template>
-  </ListPageTemplate>
+
+    <!-- 标签页 -->
+    <div class="tabs">
+      <div class="tab-header">
+        <button
+          v-for="tab in tabs"
+          :key="tab.key"
+          :class="['tab-button', { active: activeTab === tab.key }]"
+          @click="activeTab = tab.key"
+        >
+          {{ tab.label }}
+        </button>
+      </div>
+
+      <!-- 提醒记录标签页 -->
+      <div v-if="activeTab === 'reminders'" class="tab-content">
+        <SearchSection
+          @search="handleReminderSearch"
+          @reset="handleReminderReset"
+        >
+          <template #filters="{ searchForm }">
+            <el-form-item label="申请号">
+              <el-input v-model="searchForm.shenqingbh" placeholder="请输入申请号" clearable />
+            </el-form-item>
+            <el-form-item label="提醒类型">
+              <el-select v-model="searchForm.reminder_type" placeholder="请选择提醒类型" clearable>
+                <el-option label="缴费提醒" value="fee" />
+                <el-option label="通知书提醒" value="notice" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="分类">
+              <el-select v-model="searchForm.category" placeholder="请选择分类" clearable>
+                <el-option label="年费" value="annual_fee" />
+                <el-option label="维持费" value="maintenance_fee" />
+                <el-option label="申请费" value="application_fee" />
+                <el-option label="滞纳金" value="late_fee" />
+                <el-option label="恢复费" value="restoration_fee" />
+                <el-option label="答复提醒" value="response" />
+                <el-option label="转发提醒" value="forward" />
+                <el-option label="告知提醒" value="inform" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="状态">
+              <el-select v-model="searchForm.status" placeholder="请选择状态" clearable>
+                <el-option label="全部" value="" />
+                <el-option label="待发送" value="pending" />
+                <el-option label="已发送" value="sent" />
+                <el-option label="发送失败" value="failed" />
+                <el-option label="已读取" value="read" />
+              </el-select>
+            </el-form-item>
+          </template>
+        </SearchSection>
+        
+        <TableContainer
+          :data="reminders"
+          :loading="loading"
+          :total="pagination.total"
+          :current-page="pagination.page"
+          :page-size="pagination.pageSize"
+          @page-change="handlePageChange"
+          @size-change="handleSizeChange"
+        >
+          <el-table-column type="selection" width="55" />
+          <el-table-column prop="shenqingbh" label="申请号" width="150" sortable />
+          <el-table-column prop="reminder_type" label="提醒类型" width="120">
+            <template #default="{ row }">
+              {{ getTypeText(row.reminder_type) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="category" label="分类" width="120">
+            <template #default="{ row }">
+              {{ getCategoryText(row.category) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="priority" label="优先级" width="100">
+            <template #default="{ row }">
+              <span :class="['priority-badge', `priority-${row.priority}`]">
+                {{ getPriorityText(row.priority) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="subject" label="主题" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="due_date" label="到期时间" width="150">
+            <template #default="{ row }">
+              {{ formatDate(row.due_date) }}
+            </template>
+          </el-table-column>
+          <el-table-column prop="status" label="状态" width="100">
+            <template #default="{ row }">
+              <span :class="['status-badge', `status-${row.status}`]">
+                {{ getStatusText(row.status) }}
+              </span>
+            </template>
+          </el-table-column>
+          <el-table-column prop="created_at" label="创建时间" width="150">
+            <template #default="{ row }">
+              {{ formatDate(row.created_at) }}
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="180" fixed="right">
+            <template #default="{ row }">
+              <div class="action-buttons">
+                <button @click="viewReminder(row)" class="btn-view">查看</button>
+                <button @click="editReminder(row)" class="btn-edit">编辑</button>
+                <button @click="deleteReminder(row)" class="btn-delete">删除</button>
+              </div>
+            </template>
+          </el-table-column>
+        </TableContainer>
+      </div>
+
+      <!-- 规则管理标签页 -->
+      <div v-if="activeTab === 'rules'" class="tab-content">
+        <div class="rules-header">
+          <h3>提醒规则管理</h3>
+          <button @click="showRuleForm = true" class="btn-add">新增规则</button>
+        </div>
+        
+        <div class="rules-list">
+          <div v-for="rule in rules" :key="rule.id" class="rule-item">
+            <div class="rule-info">
+              <h4>{{ rule.rule_name }}</h4>
+              <p>{{ rule.description }}</p>
+              <div class="rule-meta">
+                <span>类型: {{ getTypeText(rule.reminder_type) }}</span>
+                <span>分类: {{ getCategoryText(rule.category) }}</span>
+                <span>优先级: {{ getPriorityText(rule.priority) }}</span>
+                <span>提前天数: {{ rule.advance_days }}天</span>
+                <span :class="['status', rule.is_active ? 'active' : 'inactive']">
+                  {{ rule.is_active ? '启用' : '禁用' }}
+                </span>
+              </div>
+            </div>
+            <div class="rule-actions">
+              <button @click="editRule(rule)" class="btn-edit">编辑</button>
+              <button @click="toggleRuleStatus(rule)" class="btn-toggle">
+                {{ rule.is_active ? '禁用' : '启用' }}
+              </button>
+              <button @click="deleteRule(rule)" class="btn-delete">删除</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 规则表单对话框 -->
+    <FormDialog
+      v-if="showRuleForm"
+      :title="editingRule ? '编辑规则' : '新增规则'"
+      :form-data="ruleForm"
+      :rules="ruleFormRules"
+      @confirm="handleRuleSubmit"
+      @cancel="showRuleForm = false"
+    >
+      <template #form="{ formData }">
+        <el-form-item label="规则名称" prop="rule_name">
+          <el-input v-model="formData.rule_name" placeholder="请输入规则名称" />
+        </el-form-item>
+        <el-form-item label="规则代码" prop="rule_code">
+          <el-input v-model="formData.rule_code" placeholder="请输入规则代码" />
+        </el-form-item>
+        <el-form-item label="提醒类型" prop="reminder_type">
+          <el-select v-model="formData.reminder_type" placeholder="请选择提醒类型">
+            <el-option label="缴费提醒" value="fee" />
+            <el-option label="通知书提醒" value="notice" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="分类" prop="category">
+          <el-select v-model="formData.category" placeholder="请选择分类">
+            <el-option label="年费" value="annual_fee" />
+            <el-option label="维持费" value="maintenance_fee" />
+            <el-option label="申请费" value="application_fee" />
+            <el-option label="滞纳金" value="late_fee" />
+            <el-option label="恢复费" value="restoration_fee" />
+            <el-option label="答复提醒" value="response" />
+            <el-option label="转发提醒" value="forward" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="提前天数" prop="advance_days">
+          <el-input-number v-model="formData.advance_days" :min="1" :max="365" placeholder="请输入提前天数" />
+        </el-form-item>
+        <el-form-item label="优先级" prop="priority">
+          <el-select v-model="formData.priority" placeholder="请选择优先级">
+            <el-option label="低" value="low" />
+            <el-option label="普通" value="normal" />
+            <el-option label="高" value="high" />
+            <el-option label="紧急" value="urgent" />
+            <el-option label="危急" value="critical" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="通知方式" prop="notification_types">
+          <el-input v-model="formData.notification_types" placeholder="请输入通知方式，如：email,system" />
+        </el-form-item>
+        <el-form-item label="描述" prop="description">
+          <el-input
+            v-model="formData.description"
+            type="textarea"
+            :rows="3"
+            placeholder="请输入规则描述"
+          />
+        </el-form-item>
+        <el-form-item label="状态" prop="is_active">
+          <el-switch v-model="formData.is_active" />
+        </el-form-item>
+      </template>
+    </FormDialog>
+
+    <!-- 提醒详情对话框 -->
+    <FormDialog
+      v-if="showReminderDetail"
+      title="提醒详情"
+      :form-data="reminderDetailForm"
+      :readonly="true"
+      @cancel="showReminderDetail = false"
+    >
+      <template #form="{ formData }">
+        <el-form-item label="申请号">
+          <el-input v-model="formData.shenqingbh" readonly />
+        </el-form-item>
+        <el-form-item label="提醒类型">
+          <el-input :value="getTypeText(formData.reminder_type)" readonly />
+        </el-form-item>
+        <el-form-item label="分类">
+          <el-input :value="getCategoryText(formData.category)" readonly />
+        </el-form-item>
+        <el-form-item label="优先级">
+          <el-input :value="getPriorityText(formData.priority)" readonly />
+        </el-form-item>
+        <el-form-item label="主题">
+          <el-input v-model="formData.subject" readonly />
+        </el-form-item>
+        <el-form-item label="内容">
+          <el-input
+            v-model="formData.content"
+            type="textarea"
+            :rows="4"
+            readonly
+          />
+        </el-form-item>
+        <el-form-item label="到期时间">
+          <el-input :value="formatDate(formData.due_date)" readonly />
+        </el-form-item>
+        <el-form-item label="提醒时间">
+          <el-input :value="formatDate(formData.reminder_date)" readonly />
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-input :value="getStatusText(formData.status)" readonly />
+        </el-form-item>
+        <el-form-item label="发送时间" v-if="formData.sent_time">
+          <el-input :value="formatDate(formData.sent_time)" readonly />
+        </el-form-item>
+        <el-form-item label="读取时间" v-if="formData.read_time">
+          <el-input :value="formatDate(formData.read_time)" readonly />
+        </el-form-item>
+        <el-form-item label="创建时间">
+          <el-input :value="formatDate(formData.created_at)" readonly />
+        </el-form-item>
+      </template>
+    </FormDialog>
+  </PageContainer>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
-import { Bell, Clock, Check, View, Plus, Refresh, Download, Promotion, Edit, Delete } from '@element-plus/icons-vue'
-import { ListPageTemplate, StatCard } from '@/components'
-import { feeReminderApi } from '@/services/api'
-import { formatDate, showSuccess, showError } from '@/utils/common'
+import { ref, reactive, onMounted, computed } from 'vue'
+import { feeReminderApi, unifiedReminderAPI } from '@/services/api'
+import PageContainer from '@/components/base/PageContainer.vue'
+import StatCard from '@/components/base/StatCard.vue'
+import ActionButtons from '@/components/base/ActionButtons.vue'
+import SearchSection from '@/components/base/SearchSection.vue'
+import TableContainer from '@/components/base/TableContainer.vue'
+import FormDialog from '@/components/base/FormDialog.vue'
+import { Bell, Clock, Check, View, Plus, Refresh, Download, Promotion, Edit, Delete, Setting } from '@element-plus/icons-vue'
+
+// 响应式数据
+const activeTab = ref('reminders')
+const loading = ref(false)
+const showRuleForm = ref(false)
+const showReminderDetail = ref(false)
+const editingRule = ref(null)
+const selectedReminder = ref(null)
 
 // 统计数据
-const stats = ref({
+const stats = reactive({
   totalReminders: 0,
   pendingReminders: 0,
   sentReminders: 0,
   readReminders: 0
 })
 
-// 表格列配置
-const columns = [
-  {
-    type: 'selection',
-    width: 55
-  },
-  {
-    prop: 'shenqingbh',
-    label: '申请编号',
-    width: 150,
-    showOverflowTooltip: true
-  },
-  {
-    prop: 'reminder_type',
-    label: '提醒类型',
-    width: 120,
-    formatter: (value) => {
-      const typeMap = {
-        'payment': '缴费提醒',
-        'annual_fee': '年费提醒',
-        'expiry': '到期提醒'
-      }
-      return typeMap[value] || value
-    }
-  },
-  {
-    prop: 'reminder_date',
-    label: '提醒时间',
-    width: 150,
-    formatter: (value) => formatDate(value, 'YYYY-MM-DD HH:mm:ss')
-  },
-  {
-    prop: 'reminder_content',
-    label: '提醒内容',
-    minWidth: 200,
-    showOverflowTooltip: true
-  },
-  {
-    prop: 'contact_info',
-    label: '联系方式',
-    width: 120,
-    showOverflowTooltip: true
-  },
-  {
-    prop: 'status',
-    label: '状态',
-    width: 100,
-    type: 'tag',
-    tagMap: [
-      { value: 'pending', label: '待发送', type: 'warning' },
-      { value: 'sent', label: '已发送', type: 'success' },
-      { value: 'read', label: '已读取', type: 'info' },
-      { value: 'ignored', label: '已忽略', type: 'danger' }
-    ]
-  },
-  {
-    prop: 'created_at',
-    label: '创建时间',
-    width: 150,
-    formatter: (value) => formatDate(value, 'YYYY-MM-DD HH:mm:ss')
-  },
-  {
-    label: '操作',
-    type: 'actions',
-    width: 180,
-    actions: [
-      {
-        key: 'send',
-        label: '发送',
-        type: 'primary',
-        size: 'small',
-        icon: Promotion,
-        hidden: (row) => row.status !== 'pending'
-      },
-      {
-        key: 'edit',
-        label: '编辑',
-        type: 'default',
-        size: 'small',
-        icon: Edit
-      },
-      {
-        key: 'delete',
-        label: '删除',
-        type: 'danger',
-        size: 'small',
-        icon: Delete
-      }
-    ]
-  }
+// 提醒记录数据
+const reminders = ref([])
+const pagination = reactive({
+  page: 1,
+  pageSize: 20,
+  total: 0
+})
+
+// 规则数据
+const rules = ref([])
+
+// 标签页配置
+const tabs = [
+  { key: 'reminders', label: '提醒记录' },
+  { key: 'rules', label: '规则管理' }
 ]
 
-// 搜索筛选配置
-const searchFilters = [
-  {
-    key: 'status',
-    label: '状态',
-    type: 'select',
-    placeholder: '请选择状态',
-    options: [
-      { value: '', label: '全部' },
-      { value: 'pending', label: '待发送' },
-      { value: 'sent', label: '已发送' },
-      { value: 'read', label: '已读取' },
-      { value: 'ignored', label: '已忽略' }
-    ]
-  },
-  {
-    key: 'reminder_type',
-    label: '提醒类型',
-    type: 'select',
-    placeholder: '请选择提醒类型',
-    options: [
-      { value: '', label: '全部' },
-      { value: 'payment', label: '缴费提醒' },
-      { value: 'annual_fee', label: '年费提醒' },
-      { value: 'expiry', label: '到期提醒' }
-    ]
-  },
-  {
-    key: 'date_range',
-    label: '提醒时间',
-    type: 'daterange',
-    placeholder: '请选择时间范围',
-    valueFormat: 'YYYY-MM-DD',
-    advanced: true
-  }
+// 操作按钮
+const actionButtons = [
+  { key: 'generate-fee', label: '生成缴费提醒', type: 'primary' },
+  { key: 'generate-notice', label: '生成通知书提醒', type: 'primary' },
+  { key: 'process', label: '处理待处理提醒', type: 'success' },
+  { key: 'init-rules', label: '初始化默认规则', type: 'warning' },
+  { key: 'refresh', label: '刷新', type: 'default' }
 ]
 
-// 表单数据
-const defaultFormData = {
+// 规则表单
+const ruleForm = reactive({
+  rule_name: '',
+  rule_code: '',
+  reminder_type: 'fee',
+  category: 'annual_fee',
+  advance_days: 7,
+  priority: 'normal',
+  notification_types: 'email,system',
+  description: '',
+  is_active: true
+})
+
+// 规则表单验证规则
+const ruleFormRules = {
+  rule_name: [{ required: true, message: '请输入规则名称', trigger: 'blur' }],
+  rule_code: [{ required: true, message: '请输入规则代码', trigger: 'blur' }],
+  reminder_type: [{ required: true, message: '请选择提醒类型', trigger: 'change' }],
+  category: [{ required: true, message: '请选择分类', trigger: 'change' }],
+  advance_days: [{ required: true, message: '请输入提前天数', trigger: 'blur' }],
+  priority: [{ required: true, message: '请选择优先级', trigger: 'change' }]
+}
+
+// 提醒详情表单
+const reminderDetailForm = reactive({
   shenqingbh: '',
-  reminder_type: 'payment',
+  reminder_type: '',
+  category: '',
+  priority: '',
+  subject: '',
+  content: '',
+  due_date: '',
   reminder_date: '',
-  reminder_content: '',
-  contact_info: '',
-  status: 'pending'
-}
+  status: '',
+  sent_time: '',
+  read_time: '',
+  created_at: ''
+})
 
-// 表单验证规则
-const formRules = {
-  shenqingbh: [
-    { required: true, message: '请输入申请编号', trigger: 'blur' },
-    { min: 10, max: 50, message: '申请编号长度在 10 到 50 个字符', trigger: 'blur' }
-  ],
-  reminder_type: [
-    { required: true, message: '请选择提醒类型', trigger: 'change' }
-  ],
-  reminder_date: [
-    { required: true, message: '请选择提醒时间', trigger: 'change' }
-  ],
-  reminder_content: [
-    { required: true, message: '请输入提醒内容', trigger: 'blur' },
-    { min: 10, max: 500, message: '提醒内容长度在 10 到 500 个字符', trigger: 'blur' }
-  ],
-  contact_info: [
-    { required: true, message: '请输入联系方式', trigger: 'blur' }
-  ],
-  status: [
-    { required: true, message: '请选择状态', trigger: 'change' }
-  ]
-}
-
-// 操作按钮配置
-const actions = [
-  {
-    key: 'add',
-    label: '新增提醒',
-    type: 'primary',
-    icon: Plus
-  },
-  {
-    key: 'refresh',
-    label: '刷新',
-    icon: Refresh
-  },
-  {
-    key: 'export',
-    label: '导出',
-    icon: Download
-  },
-  {
-    key: 'pending-reminders',
-    label: '待发送提醒',
-    type: 'warning',
-    icon: Bell
-  },
-  {
-    key: 'batch-send',
-    label: '批量发送',
-    type: 'success',
-    icon: Promotion
+// 工具函数
+const getTypeText = (type) => {
+  const types = {
+    'fee': '缴费提醒',
+    'notice': '通知书提醒',
+    '缴费': '缴费提醒',
+    '年费': '年费提醒',
+    '到期': '到期提醒'
   }
-]
+  return types[type] || type
+}
 
-// 加载统计数据
+const getCategoryText = (category) => {
+  const categories = {
+    'annual_fee': '年费',
+    'maintenance_fee': '维持费',
+    'application_fee': '申请费',
+    'late_fee': '滞纳金',
+    'restoration_fee': '恢复费',
+    'response': '答复提醒',
+    'forward': '转发提醒',
+    'inform': '告知提醒'
+  }
+  return categories[category] || category
+}
+
+const getPriorityText = (priority) => {
+  const priorities = {
+    'low': '低',
+    'normal': '普通',
+    'high': '高',
+    'urgent': '紧急',
+    'critical': '危急'
+  }
+  return priorities[priority] || priority
+}
+
+const getStatusText = (status) => {
+  const statuses = {
+    'pending': '待发送',
+    'sent': '已发送',
+    'failed': '发送失败',
+    'read': '已读取'
+  }
+  return statuses[status] || status
+}
+
+const formatDate = (date) => {
+  if (!date) return ''
+  return new Date(date).toLocaleString('zh-CN')
+}
+
+// API调用函数
 const loadStats = async () => {
   try {
-    const response = await feeReminderApi.getStats()
-    stats.value = response.data || response
+    console.log('开始加载统计数据...')
+    const response = await unifiedReminderAPI.getReminders({ page: 1, page_size: 1 })
+    console.log('统计数据API响应:', response)
+    const statsData = response.data?.stats || {}
+    console.log('统计数据:', statsData)
+    stats.totalReminders = statsData.total_reminders || 0
+    stats.pendingReminders = statsData.pending_reminders || 0
+    stats.sentReminders = statsData.sent_reminders || 0
+    stats.readReminders = statsData.active_reminders || 0
+    console.log('更新后的统计数据:', stats)
   } catch (error) {
-    // 加载统计数据失败，忽略错误
+    console.error('加载统计数据失败:', error)
   }
 }
 
-// 处理操作按钮点击
-const handleAction = (action) => {
-  switch (action.key) {
-    case 'pending-reminders':
-      getPendingReminders()
-      break
-    case 'batch-send':
-      batchSendReminders()
-      break
-    default:
-      // 其他操作由模板处理
-      break
-  }
-}
-
-// 处理表格操作
-const handleActionClick = (row, action) => {
-  switch (action.key) {
-    case 'send':
-      sendReminder(row)
-      break
-    default:
-      // 其他操作由模板处理
-      break
-  }
-}
-
-// 获取待发送提醒
-const getPendingReminders = async () => {
+const loadReminders = async (params = {}) => {
+  loading.value = true
   try {
-    const response = await feeReminderApi.getPendingReminders()
-    const pendingList = response.data || response
-    showSuccess(`找到 ${pendingList.length} 条待发送提醒`)
+    console.log('开始加载提醒记录...', params)
+    const response = await unifiedReminderAPI.getReminders({
+      page: pagination.page,
+      page_size: pagination.pageSize,
+      ...params
+    })
+    console.log('提醒记录API响应:', response)
+    const newReminders = response.data?.list || response.data?.reminders || []
+    reminders.value = [...newReminders] // 强制创建新数组
+    pagination.total = response.data?.total || response.total || response.count || 0
+    console.log('更新后的提醒记录:', reminders.value)
+    console.log('分页信息:', pagination)
   } catch (error) {
-    showError('获取待发送提醒失败')
+    console.error('加载提醒记录失败:', error)
+  } finally {
+    loading.value = false
   }
 }
 
-// 发送单个提醒
-const sendReminder = async (row) => {
+const loadRules = async () => {
   try {
-    await feeReminderApi.sendReminder(row.id)
-    showSuccess('提醒发送成功')
-    loadStats()
+    console.log('开始加载规则...')
+    const response = await unifiedReminderAPI.getRules()
+    console.log('规则API响应:', response)
+    const newRules = response.data || []
+    rules.value = [...newRules] // 强制创建新数组
+    console.log('更新后的规则:', rules.value)
   } catch (error) {
-    showError('发送提醒失败')
+    console.error('加载规则失败:', error)
   }
 }
 
-// 批量发送提醒
-const batchSendReminders = async () => {
+// 事件处理函数
+const handleActionClick = async (action) => {
   try {
-    const response = await feeReminderApi.batchSendReminders()
-    const sentCount = response.data?.count || response.count || 0
-    showSuccess(`批量发送完成，共发送 ${sentCount} 条提醒`)
-    loadStats()
+    switch (action) {
+      case 'generate-fee':
+        await unifiedReminderAPI.generateFeeReminders()
+        alert('缴费提醒生成成功')
+        break
+      case 'generate-notice':
+        await unifiedReminderAPI.generateNoticeReminders()
+        alert('通知书提醒生成成功')
+        break
+      case 'process':
+        await unifiedReminderAPI.processPendingReminders()
+        alert('待处理提醒处理成功')
+        break
+      case 'init-rules':
+        await unifiedReminderAPI.initDefaultRules()
+        alert('默认规则初始化成功')
+        await loadRules()
+        break
+      case 'refresh':
+        await loadStats()
+        await loadReminders()
+        break
+    }
+    await loadStats()
+    await loadReminders()
   } catch (error) {
-    showError('批量发送失败')
+    console.error('操作失败:', error)
+    alert('操作失败: ' + error.message)
   }
 }
 
-// 初始化
-onMounted(() => {
-  loadStats()
+const handleReminderSearch = (filters) => {
+  pagination.page = 1
+  loadReminders(filters)
+}
+
+const handleReminderReset = () => {
+  pagination.page = 1
+  loadReminders()
+}
+
+const handlePageChange = (page) => {
+  pagination.page = page
+  loadReminders()
+}
+
+const handleSortChange = (sort) => {
+  loadReminders({ sort })
+}
+
+const handleSizeChange = (size) => {
+  pagination.pageSize = size
+  pagination.page = 1
+  loadReminders()
+}
+
+const viewReminder = (reminder) => {
+  selectedReminder.value = reminder
+  Object.assign(reminderDetailForm, reminder)
+  showReminderDetail.value = true
+}
+
+const editReminder = (reminder) => {
+  // 实现编辑提醒功能
+  console.log('编辑提醒:', reminder)
+}
+
+const deleteReminder = async (reminder) => {
+  if (!confirm('确定要删除这条提醒记录吗？')) return
+  
+  try {
+    await unifiedReminderAPI.deleteReminder(reminder.id)
+    alert('删除成功')
+    await loadReminders()
+  } catch (error) {
+    console.error('删除失败:', error)
+    alert('删除失败: ' + error.message)
+  }
+}
+
+const editRule = (rule) => {
+  editingRule.value = rule
+  Object.assign(ruleForm, rule)
+  showRuleForm.value = true
+}
+
+const toggleRuleStatus = async (rule) => {
+  try {
+    const updatedRule = { ...rule, is_active: !rule.is_active }
+    await unifiedReminderAPI.updateRule(rule.id, updatedRule)
+    alert('规则状态更新成功')
+    await loadRules()
+  } catch (error) {
+    console.error('规则状态更新失败:', error)
+    alert('规则状态更新失败: ' + error.message)
+  }
+}
+
+const deleteRule = async (rule) => {
+  if (!confirm('确定要删除这条规则吗？')) return
+  
+  try {
+    await unifiedReminderAPI.deleteRule(rule.id)
+    alert('删除成功')
+    await loadRules()
+  } catch (error) {
+    console.error('删除失败:', error)
+    alert('删除失败: ' + error.message)
+  }
+}
+
+const handleRuleSubmit = async (formData) => {
+  try {
+    if (editingRule.value) {
+      await unifiedReminderAPI.updateRule(editingRule.value.id, formData)
+      alert('规则更新成功')
+    } else {
+      await unifiedReminderAPI.createRule(formData)
+      alert('规则创建成功')
+    }
+    showRuleForm.value = false
+    editingRule.value = null
+    Object.assign(ruleForm, {
+      rule_name: '',
+      rule_code: '',
+      reminder_type: 'fee',
+      category: 'annual_fee',
+      advance_days: 7,
+      priority: 'normal',
+      notification_types: 'email,system',
+      description: '',
+      is_active: true
+    })
+    await loadRules()
+  } catch (error) {
+    console.error('规则保存失败:', error)
+    alert('规则保存失败: ' + error.message)
+  }
+}
+
+// 生命周期
+onMounted(async () => {
+  await Promise.all([
+    loadStats(),
+    loadReminders(),
+    loadRules()
+  ])
 })
 </script>
 
 <style scoped>
-.fee-reminders {
-  padding: 0;
+.tabs {
+  margin-top: 20px;
 }
 
-.header-card {
+.tab-header {
+  display: flex;
+  border-bottom: 2px solid #e4e7ed;
   margin-bottom: 20px;
 }
 
-.header-actions {
+.tab-button {
+  padding: 12px 24px;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font-size: 14px;
+  color: #606266;
+  border-bottom: 2px solid transparent;
+  transition: all 0.3s;
+}
+
+.tab-button:hover {
+  color: #409eff;
+}
+
+.tab-button.active {
+  color: #409eff;
+  border-bottom-color: #409eff;
+}
+
+.tab-content {
+  min-height: 400px;
+}
+
+.rules-header {
   display: flex;
   justify-content: space-between;
   align-items: center;
-}
-
-.left-actions {
-  display: flex;
-  gap: 12px;
-}
-
-.right-actions {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.stats-row {
   margin-bottom: 20px;
 }
 
-.stat-card {
-  height: 120px;
-}
-
-.stat-content {
-  display: flex;
-  align-items: center;
-  height: 100%;
-}
-
-.stat-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20px;
-  font-size: 24px;
-  color: #fff;
-}
-
-.stat-icon.total {
-  background: linear-gradient(45deg, #409eff, #66d9ef);
-}
-
-.stat-icon.pending {
-  background: linear-gradient(45deg, #e6a23c, #f7ba2a);
-}
-
-.stat-icon.sent {
-  background: linear-gradient(45deg, #67c23a, #95d475);
-}
-
-.stat-icon.today {
-  background: linear-gradient(45deg, #f56c6c, #ff7875);
-}
-
-.stat-info h3 {
-  margin: 0 0 8px 0;
-  font-size: 28px;
-  font-weight: bold;
+.rules-header h3 {
+  margin: 0;
   color: #303133;
 }
 
-.stat-info p {
-  margin: 0;
+.btn-add {
+  background: #409eff;
+  color: white;
+  border: none;
+  padding: 8px 16px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.rules-list {
+  display: grid;
+  gap: 16px;
+}
+
+.rule-item {
+  border: 1px solid #e4e7ed;
+  border-radius: 8px;
+  padding: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  background: white;
+}
+
+.rule-info h4 {
+  margin: 0 0 8px 0;
+  color: #303133;
+}
+
+.rule-info p {
+  margin: 0 0 12px 0;
   color: #606266;
   font-size: 14px;
 }
 
-.table-card {
-  margin-bottom: 20px;
-}
-
-.card-header {
+.rule-meta {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.header-right {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-
-.pagination {
-  margin-top: 20px;
-  text-align: right;
-}
-
-.reminder-detail {
-  padding: 20px 0;
-}
-
-.dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 12px;
-}
-
-/* macOS风格样式 */
-
-.macos-stat-card {
-  background: rgba(255, 255, 255, 0.95);
-  backdrop-filter: blur(20px);
-  border-radius: 16px;
-  padding: 24px;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  display: flex;
-  align-items: center;
   gap: 16px;
-  transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
+  flex-wrap: wrap;
+  font-size: 12px;
+  color: #909399;
 }
 
-.macos-stat-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 48px rgba(0, 0, 0, 0.15);
+.rule-meta span {
+  padding: 2px 8px;
+  background: #f5f7fa;
+  border-radius: 4px;
 }
 
-.stat-icon {
-  width: 60px;
-  height: 60px;
-  border-radius: 50%;
+.rule-meta .status.active {
+  background: #f0f9ff;
+  color: #409eff;
+}
+
+.rule-meta .status.inactive {
+  background: #fef0f0;
+  color: #f56c6c;
+}
+
+.rule-actions {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-right: 20px;
-  font-size: 24px;
-  color: #fff;
-  background-color: #409eff; /* Default icon background */
+  gap: 8px;
 }
 
-.stat-icon.total {
-  background-color: #409eff;
-}
-
-.stat-icon.pending {
-  background-color: #e6a23c;
-}
-
-.stat-icon.sent {
-  background-color: #67c23a;
-}
-
-.stat-icon.today {
-  background-color: #f56c6c;
-}
-
-.stat-content {
-  flex-grow: 1;
-}
-
-.stat-number {
-  font-size: 24px;
-  font-weight: bold;
-  color: #333;
-  margin-bottom: 4px;
-}
-
-.stat-label {
-  font-size: 14px;
-  color: #666;
-}
-
-.macos-card {
-  background-color: #ffffff;
-  border-radius: 10px;
-  padding: 20px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  margin-bottom: 20px;
-}
-
-.macos-card-header {
+.action-buttons {
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 15px;
+  gap: 8px;
 }
 
-.macos-card-header h3 {
-  margin: 0;
-  font-size: 18px;
-  color: #333;
-}
-
-.macos-actions {
-  display: flex;
-  gap: 10px;
-}
-
-.macos-button {
-  padding: 8px 12px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
+.btn-view, .btn-edit, .btn-delete, .btn-toggle {
+  padding: 4px 8px;
+  border: none;
+  border-radius: 4px;
   cursor: pointer;
-  transition: background-color 0.2s ease;
-}
-
-.macos-button.primary {
-  background-color: #409eff;
-  color: #fff;
-  border: none;
-}
-
-.macos-button.primary:hover {
-  background-color: #66b1ff;
-}
-
-.macos-button.warning {
-  background-color: #faad14;
-  color: #fff;
-  border: none;
-}
-
-.macos-button.warning:hover {
-  background-color: #ffc53d;
-}
-
-.macos-button.success {
-  background-color: #52c41a;
-  color: #fff;
-  border: none;
-}
-
-.macos-button.success:hover {
-  background-color: #73d13d;
-}
-
-.macos-button:hover {
-  opacity: 0.9;
-}
-
-.macos-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.macos-search-section {
-  margin-bottom: 20px;
-}
-
-.search-row {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.macos-select, .macos-input {
-  width: 200px;
-  height: 36px;
-  border: 1px solid #dcdfe6;
-  border-radius: 6px;
-  padding: 0 10px;
-  font-size: 14px;
-  color: #333;
-  background-color: #f8f8f8;
-}
-
-.macos-select:hover, .macos-input:hover {
-  border-color: #c0c4cc;
-}
-
-.macos-select:focus, .macos-input:focus {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-}
-
-.macos-table-container {
-  background-color: #ffffff;
-  border-radius: 8px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-  overflow: hidden;
-}
-
-.macos-table {
-  width: 100%;
-  border-collapse: collapse;
-}
-
-.macos-table th, .macos-table td {
-  padding: 12px 15px;
-  text-align: left;
-  border-bottom: 1px solid #ebeef5;
-  font-size: 14px;
-  color: #333;
-}
-
-.macos-table th {
-  background-color: #f5f7fa;
-  font-weight: 600;
-  color: #333;
-}
-
-.macos-table tr:last-child td {
-  border-bottom: none;
-}
-
-.macos-table tr:hover {
-  background-color: #f5f7fa;
-}
-
-.macos-table .el-tag {
   font-size: 12px;
-  padding: 4px 8px;
 }
 
-.macos-table .el-tag.is-success {
-  background-color: #e1f3d8;
+.btn-view {
+  background: #409eff;
+  color: white;
+}
+
+.btn-edit {
+  background: #67c23a;
+  color: white;
+}
+
+.btn-delete {
+  background: #f56c6c;
+  color: white;
+}
+
+.btn-toggle {
+  background: #e6a23c;
+  color: white;
+}
+
+.status-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.status-badge.status-pending {
+  background: #fdf6ec;
+  color: #e6a23c;
+}
+
+.status-badge.status-sent {
+  background: #f0f9ff;
+  color: #409eff;
+}
+
+.priority-badge {
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-size: 12px;
+}
+
+.priority-badge.priority-low {
+  background: #f0f9eb;
   color: #67c23a;
 }
 
-.macos-table .el-tag.is-warning {
-  background-color: #fde2e2;
+.priority-badge.priority-normal {
+  background: #f4f4f4;
+  color: #909399;
+}
+
+.priority-badge.priority-high {
+  background: #fde2e2;
   color: #f56c6c;
 }
 
-.macos-table .el-tag.is-info {
-  background-color: #e9ecef;
-  color: #6c757d;
+.priority-badge.priority-urgent {
+  background: #fdf6ec;
+  color: #e6a23c;
 }
 
-.macos-table .el-tag.is-danger {
-  background-color: #fde2e2;
-  color: #f56c6c;
-}
-
-.macos-pagination {
-  margin-top: 20px;
-  text-align: right;
-}
-
-.macos-dialog {
-  border-radius: 10px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
-}
-
-.macos-dialog .el-dialog__header {
-  background-color: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
-  border-radius: 10px 10px 0 0;
-  padding: 15px 20px;
-}
-
-.macos-dialog .el-dialog__title {
-  font-size: 18px;
-  font-weight: bold;
-  color: #333;
-}
-
-.macos-dialog .el-dialog__body {
-  padding: 20px;
-}
-
-.macos-dialog .el-dialog__footer {
-  background-color: #f5f7fa;
-  border-top: 1px solid #ebeef5;
-  border-radius: 0 0 10px 10px;
-  padding: 15px 20px;
-}
-
-.macos-form .el-form-item {
-  margin-bottom: 15px;
-}
-
-.macos-form .el-form-item__label {
-  font-size: 14px;
-  color: #333;
-  font-weight: 500;
-}
-
-.macos-form .el-form-item__content {
-  margin-left: 120px;
-}
-
-.macos-form .el-input__inner, .macos-form .el-select__inner, .macos-form .el-date-editor .el-input__inner {
-  height: 36px;
-  border: 1px solid #dcdfe6;
-  border-radius: 6px;
-  padding: 0 10px;
-  font-size: 14px;
-  color: #333;
-  background-color: #f8f8f8;
-}
-
-.macos-form .el-input__inner:hover, .macos-form .el-select__inner:hover, .macos-form .el-date-editor .el-input__inner:hover {
-  border-color: #c0c4cc;
-}
-
-.macos-form .el-input__inner:focus, .macos-form .el-select__inner:focus, .macos-form .el-date-editor .el-input__inner:focus {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-}
-
-.macos-form .el-input-number__inner {
-  height: 36px;
-  border: 1px solid #dcdfe6;
-  border-radius: 6px;
-  padding: 0 10px;
-  font-size: 14px;
-  color: #333;
-  background-color: #f8f8f8;
-}
-
-.macos-form .el-input-number__inner:hover {
-  border-color: #c0c4cc;
-}
-
-.macos-form .el-input-number__inner:focus {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-}
-
-.macos-form .el-textarea__inner {
-  height: 80px;
-  border: 1px solid #dcdfe6;
-  border-radius: 6px;
-  padding: 10px;
-  font-size: 14px;
-  color: #333;
-  background-color: #f8f8f8;
-}
-
-.macos-form .el-textarea__inner:hover {
-  border-color: #c0c4cc;
-}
-
-.macos-form .el-textarea__inner:focus {
-  border-color: #409eff;
-  box-shadow: 0 0 0 2px rgba(64, 158, 255, 0.2);
-}
-
-.macos-dialog-footer {
-  display: flex;
-  justify-content: flex-end;
-  gap: 10px;
-}
-
-.macos-dialog-footer .el-button {
-  padding: 8px 16px;
-  border-radius: 6px;
-  font-size: 14px;
-  font-weight: 500;
-}
-
-.macos-dialog-footer .el-button.is-primary {
-  background-color: #409eff;
-  color: #fff;
-  border: none;
-}
-
-.macos-dialog-footer .el-button.is-primary:hover {
-  background-color: #66b1ff;
-}
-
-.macos-dialog-footer .el-button.is-warning {
-  background-color: #faad14;
-  color: #fff;
-  border: none;
-}
-
-.macos-dialog-footer .el-button.is-warning:hover {
-  background-color: #ffc53d;
-}
-
-.macos-dialog-footer .el-button.is-success {
-  background-color: #52c41a;
-  color: #fff;
-  border: none;
-}
-
-.macos-dialog-footer .el-button.is-success:hover {
-  background-color: #73d13d;
-}
-
-.macos-dialog-footer .el-button:hover {
-  opacity: 0.9;
-}
-
-.macos-dialog-footer .el-button:disabled {
-  opacity: 0.6;
-  cursor: not-allowed;
-}
-
-.reminder-detail {
-  padding: 20px 0;
-}
-
-.reminder-detail .el-descriptions {
-  border: 1px solid #ebeef5;
-  border-radius: 8px;
-  padding: 20px;
-  background-color: #f8f8f8;
-}
-
-.reminder-detail .el-descriptions__header {
-  background-color: #f5f7fa;
-  border-bottom: 1px solid #ebeef5;
-  border-radius: 8px 8px 0 0;
-  padding: 10px 20px;
-}
-
-.reminder-detail .el-descriptions__header .el-descriptions-item__label {
-  font-weight: 600;
-  color: #333;
-}
-
-.reminder-detail .el-descriptions__body {
-  padding: 10px 20px;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__label {
-  font-weight: 500;
-  color: #555;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content {
-  font-size: 14px;
-  color: #333;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content .el-tag {
-  font-size: 12px;
-  padding: 4px 8px;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content .el-tag.is-success {
-  background-color: #e1f3d8;
-  color: #67c23a;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content .el-tag.is-warning {
-  background-color: #fde2e2;
-  color: #f56c6c;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content .el-tag.is-info {
-  background-color: #e9ecef;
-  color: #6c757d;
-}
-
-.reminder-detail .el-descriptions__body .el-descriptions-item__content .el-tag.is-danger {
-  background-color: #fde2e2;
+.priority-badge.priority-critical {
+  background: #fef0f0;
   color: #f56c6c;
 }
 </style> 

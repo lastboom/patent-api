@@ -631,4 +631,30 @@ export const feeReminderNoticeApi = {
   }
 }
 
+// 统一提醒系统API
+export const unifiedReminderAPI = {
+  // 规则管理
+  getRules: (params = {}) => api.get('/unified-reminders/rules', { params }),
+  getActiveRules: () => api.get('/unified-reminders/rules/active'),
+  getRulesByType: (type) => api.get(`/unified-reminders/rules/type/${type}`),
+  getRuleById: (id) => api.get(`/unified-reminders/rules/${id}`),
+  createRule: (data) => api.post('/unified-reminders/rules', data),
+  updateRule: (id, data) => api.put(`/unified-reminders/rules/${id}`, data),
+  deleteRule: (id) => api.delete(`/unified-reminders/rules/${id}`),
+  initDefaultRules: () => api.post('/unified-reminders/rules/init'),
+
+  // 提醒记录管理
+  getReminders: (params = {}) => api.get('/unified-reminders', { params }),
+  getReminderById: (id) => api.get(`/unified-reminders/${id}`),
+  getRemindersByShenqingbh: (shenqingbh) => api.get(`/unified-reminders/shenqingbh/${shenqingbh}`),
+  createReminder: (data) => api.post('/unified-reminders', data),
+  updateReminderStatus: (id, status) => api.put(`/unified-reminders/${id}/status?status=${status}`),
+  deleteReminder: (id) => api.delete(`/unified-reminders/${id}`),
+
+  // 批量操作
+  generateFeeReminders: () => api.post('/unified-reminders/generate/fee'),
+  generateNoticeReminders: () => api.post('/unified-reminders/generate/notice'),
+  processPendingReminders: () => api.post('/unified-reminders/process'),
+};
+
 export default api 

@@ -621,6 +621,12 @@ func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listX
 		}
 	}
 
+	// 生成统一提醒
+	if err := p.generateUnifiedReminders(notice); err != nil {
+		log.Printf("⚠️ 生成统一提醒失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
 	return nil
 }
 
@@ -1052,6 +1058,12 @@ func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *Paten
 	// 更新通知书的距离缴费日天数
 	if err := p.updateNoticeNextFeeDueDays(notice); err != nil {
 		log.Printf("⚠️ 更新通知书缴费日天数失败: %v", err)
+		// 不影响主流程，只记录错误
+	}
+
+	// 生成统一提醒
+	if err := p.generateUnifiedReminders(notice); err != nil {
+		log.Printf("⚠️ 生成统一提醒失败: %v", err)
 		// 不影响主流程，只记录错误
 	}
 
@@ -2113,4 +2125,13 @@ func (p *PatentParser) updateNoticeNextFeeDueDays(notice *model.PatentNotice) er
 	log.Printf("✅ 更新通知书缴费日天数: %s, 距离缴费日: %d天", notice.SHENQINGBH, daysUntilDue)
 
 	return nil
+}
+
+// generateUnifiedReminders 生成统一提醒
+func (p *PatentParser) generateUnifiedReminders(notice *model.PatentNotice) error {
+	// 创建提醒生成器
+	reminderGenerator := NewReminderGenerator(p.db)
+
+	// 为通知书生成提醒
+	return reminderGenerator.GenerateRemindersForNotice(notice)
 }

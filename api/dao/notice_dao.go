@@ -117,6 +117,15 @@ func (d *NoticeDAO) GetNoticeList(query *NoticeListQuery) (*NoticeListResult, er
 	}, nil
 }
 
+// GetAllNotices 获取所有通知书
+func (d *NoticeDAO) GetAllNotices() ([]model.PatentNotice, error) {
+	var notices []model.PatentNotice
+	if err := d.db.Find(&notices).Error; err != nil {
+		return nil, fmt.Errorf("获取所有通知书失败: %v", err)
+	}
+	return notices, nil
+}
+
 // GetNoticeByID 根据ID获取通知书详情
 func (d *NoticeDAO) GetNoticeByID(id uint) (*model.PatentNotice, error) {
 	var notice model.PatentNotice

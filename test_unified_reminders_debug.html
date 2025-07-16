@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>统一提醒系统调试</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .debug-section { margin: 20px 0; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        .error { color: red; }
+        .success { color: green; }
+        .data-item { margin: 10px 0; padding: 10px; background: #f5f5f5; border-radius: 3px; }
+        button { padding: 10px 20px; margin: 5px; background: #007bff; color: white; border: none; border-radius: 3px; cursor: pointer; }
+        button:hover { background: #0056b3; }
+    </style>
+</head>
+<body>
+    <h1>统一提醒系统调试页面</h1>
+    
+    <div class="debug-section">
+        <h2>API测试</h2>
+        <button onclick="testAPI()">测试API连接</button>
+        <button onclick="loadReminders()">加载提醒记录</button>
+        <button onclick="loadStats()">加载统计数据</button>
+        <button onclick="loadRules()">加载规则</button>
+    </div>
+
+    <div class="debug-section">
+        <h2>API响应结果</h2>
+        <div id="api-result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>统计数据</h2>
+        <div id="stats-result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>提醒记录列表</h2>
+        <div id="reminders-result"></div>
+    </div>
+
+    <div class="debug-section">
+        <h2>规则列表</h2>
+        <div id="rules-result"></div>
+    </div>
+
+    <script>
+        const API_BASE = 'http://localhost:8080/api';
+
+        async function testAPI() {
+            try {
+                const response = await fetch(`${API_BASE}/unified-reminders?page=1&page_size=1`);
+                const data = await response.json();
+                document.getElementById('api-result').innerHTML = `
+                    <div class="success">API连接成功</div>
+                    <pre>${JSON.stringify(data, null, 2)}</pre>
+                `;
+            } catch (error) {
+                document.getElementById('api-result').innerHTML = `
+                    <div class="error">API连接失败: ${error.message}</div>
+                `;
+            }
+        }
+
+        async function loadReminders() {
+            try {
+                const response = await fetch(`${API_BASE}/unified-reminders?page=1&page_size=5`);
+                const data = await response.json();
+                
+                if (data.success && data.data.list) {
+                    const html = data.data.list.map(reminder => `
+                        <div class="data-item">
+                            <strong>ID:</strong> ${reminder.id}<br>
+                            <strong>申请号:</strong> ${reminder.shenqingbh}<br>
+                            <strong>类型:</strong> ${reminder.reminder_type}<br>
+                            <strong>分类:</strong> ${reminder.category}<br>
+                            <strong>优先级:</strong> ${reminder.priority}<br>
+                            <strong>状态:</strong> ${reminder.status}<br>
+                            <strong>主题:</strong> ${reminder.subject}<br>
+                            <strong>创建时间:</strong> ${reminder.created_at}
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('reminders-result').innerHTML = html;
+                } else {
+                    document.getElementById('reminders-result').innerHTML = `
+                        <div class="error">加载失败: ${data.message || '未知错误'}</div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('reminders-result').innerHTML = `
+                    <div class="error">加载失败: ${error.message}</div>
+                `;
+            }
+        }
+
+        async function loadStats() {
+            try {
+                const response = await fetch(`${API_BASE}/unified-reminders?page=1&page_size=1`);
+                const data = await response.json();
+                
+                if (data.success && data.data.stats) {
+                    const stats = data.data.stats;
+                    document.getElementById('stats-result').innerHTML = `
+                        <div class="data-item">
+                            <strong>总提醒数:</strong> ${stats.total_reminders}<br>
+                            <strong>待处理:</strong> ${stats.pending_reminders}<br>
+                            <strong>已发送:</strong> ${stats.sent_reminders}<br>
+                            <strong>已过期:</strong> ${stats.expired_reminders}<br>
+                            <strong>最近24小时:</strong> ${stats.recent_24_hours}<br>
+                            <strong>最近一周:</strong> ${stats.recent_week}
+                        </div>
+                    `;
+                } else {
+                    document.getElementById('stats-result').innerHTML = `
+                        <div class="error">加载统计数据失败: ${data.message || '未知错误'}</div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('stats-result').innerHTML = `
+                    <div class="error">加载统计数据失败: ${error.message}</div>
+                `;
+            }
+        }
+
+        async function loadRules() {
+            try {
+                const response = await fetch(`${API_BASE}/unified-reminders/rules`);
+                const data = await response.json();
+                
+                if (data.success && data.data) {
+                    const html = data.data.map(rule => `
+                        <div class="data-item">
+                            <strong>规则名称:</strong> ${rule.rule_name}<br>
+                            <strong>规则代码:</strong> ${rule.rule_code}<br>
+                            <strong>提醒类型:</strong> ${rule.reminder_type}<br>
+                            <strong>分类:</strong> ${rule.category}<br>
+                            <strong>优先级:</strong> ${rule.priority}<br>
+                            <strong>是否启用:</strong> ${rule.is_active ? '是' : '否'}<br>
+                            <strong>描述:</strong> ${rule.description}
+                        </div>
+                    `).join('');
+                    
+                    document.getElementById('rules-result').innerHTML = html;
+                } else {
+                    document.getElementById('rules-result').innerHTML = `
+                        <div class="error">加载规则失败: ${data.message || '未知错误'}</div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('rules-result').innerHTML = `
+                    <div class="error">加载规则失败: ${error.message}</div>
+                `;
+            }
+        }
+
+        // 页面加载时自动测试
+        window.onload = function() {
+            testAPI();
+        };
+    </script>
+</body>
+</html> 

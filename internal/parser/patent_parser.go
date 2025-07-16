@@ -10,6 +10,7 @@ import (
 	"patent-api/internal/model"
 	"path/filepath"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -524,6 +525,17 @@ func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listX
 		}
 	}
 
+	// 计算答复日期（新版结构）：发文日期 + 期限天数
+	var dafurq *time.Time
+	if fawenrq != nil && listData.TongzhiInfo.Shuxingxx.Qixian != "" {
+		if qixianDays, err := strconv.Atoi(listData.TongzhiInfo.Shuxingxx.Qixian); err == nil && qixianDays > 0 {
+			dafurqTime := fawenrq.AddDate(0, 0, qixianDays)
+			dafurq = &dafurqTime
+			log.Printf("✅ 新版结构计算答复日期: %s + %d天 = %s",
+				fawenrq.Format("2006-01-02"), qixianDays, dafurq.Format("2006-01-02"))
+		}
+	}
+
 	// 计算费用提醒日期
 	var feeReminderDate *time.Time
 	var feeReminderType string
@@ -543,6 +555,7 @@ func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listX
 		SHENQINGBH:        listData.TongzhiInfo.Shuxingxx.Shenqingh,
 		SHENQINGR:         shenqingr,
 		FAWENRQ:           fawenrq,
+		DAFURQ:            dafurq, // 新版结构的答复日期
 		FeeReminderDate:   feeReminderDate,
 		FeeReminderType:   feeReminderType,
 		QIANMINGXX:        listData.TongzhiInfo.Qianmingxx.Qianmingxx,

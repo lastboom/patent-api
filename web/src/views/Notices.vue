@@ -69,20 +69,12 @@
       </el-form-item>
       <el-form-item label="通知书类型" prop="notice_type">
         <el-select v-model="formData.notice_type" placeholder="请选择通知书类型" class="wide-select">
-          <el-option label="第一次审查意见通知书" value="第一次审查意见通知书" />
-          <el-option label="第二次审查意见通知书" value="第二次审查意见通知书" />
-          <el-option label="第三次审查意见通知书" value="第三次审查意见通知书" />
-          <el-option label="第N次审查意见通知书" value="第N次审查意见通知书" />
-          <el-option label="补正通知书" value="补正通知书" />
-          <el-option label="审查意见通知书" value="审查意见通知书" />
-          <el-option label="授权通知书" value="授权通知书" />
-          <el-option label="驳回决定" value="驳回决定" />
-          <el-option label="视为撤回通知书" value="视为撤回通知书" />
-          <el-option label="终止审查通知书" value="终止审查通知书" />
-          <el-option label="缴费通知书" value="缴费通知书" />
-          <el-option label="年费缴费通知书" value="年费缴费通知书" />
-          <el-option label="登记费缴费通知书" value="登记费缴费通知书" />
-          <el-option label="滞纳金缴费通知书" value="滞纳金缴费通知书" />
+          <el-option 
+            v-for="option in generateNoticeTypeOptions()" 
+            :key="option.value"
+            :label="option.label" 
+            :value="option.value" 
+          />
         </el-select>
       </el-form-item>
       <el-form-item label="发明名称" prop="invention_title">
@@ -427,22 +419,84 @@ const visibleColumns = computed(() => {
   return columns
 })
 
+// 通知书类型映射表
+const NOTICE_TYPE_MAP = {
+  '200101': '专利申请受理通知书',
+  '200021': '费用减缴审批通知书',
+  '200602': '办理登记手续通知书',
+  '200028': '手续合格通知书',
+  '200701': '缴费通知书',
+  '210401': '第一次审查意见通知书',
+  '400002': '实用新型专利证书',
+  '210304': '发明专利申请初步审查合格通知书',
+  '220302': '第N次补正通知书',
+  '220301': '第N次审查意见通知书',
+  '210308': '发明专利申请公布及进入实质审查通知书',
+  '210403': '第N次审查意见通知书',
+  '200103': '缴纳申请费通知书',
+  '210305': '发明专利申请公布通知书',
+  '200020': '审查业务专用函',
+  '200023': '视为未提出通知书',
+  '200022': '视为撤回通知书',
+  '200702': '专利权终止通知书',
+  '210407': '驳回决定',
+  '200305': '驳回决定',
+  '230301': '第N次补正通知书',
+  '210302': '补正通知书',
+  '400003': '外观设计专利证书',
+  '200601': '视为放弃取得专利权通知书',
+  '200026': '恢复权利请求审批通知书',
+  '230302': '第N次审查意见通知书',
+  '210307': '发明专利申请进入实质审查阶段通知书',
+  '200029': '办理手续补正通知书',
+  '400001': '发明专利证书',
+  '200027': '退款审批通知书',
+  '200301': '重新确定申请日通知书',
+  '200032': '办理恢复权利手续补正通知书',
+  '200905': '复审请求受理通知书',
+  '200025': '修改更正通知书',
+  '200912': '复审决定书（首页）',
+  '200024': '延长期限审批通知书',
+  '200031': '补缴费用通知书',
+  '210306': '实审请求期限届满前通知书',
+  '200047': '专利申请停止优先审查通知书',
+  '200102': '文件不受理通知书',
+  '200913': '复审案件结案通知书'
+}
+
+// 生成通知书类型选项
+const generateNoticeTypeOptions = () => {
+  return Object.entries(NOTICE_TYPE_MAP).map(([code, name]) => ({
+    label: `${name} (${code})`,
+    value: name
+  }))
+}
+
+// 根据通知书类型名称获取编码
+const getNoticeTypeCode = (noticeTypeName) => {
+  return Object.keys(NOTICE_TYPE_MAP).find(code => NOTICE_TYPE_MAP[code] === noticeTypeName) || ''
+}
+
+// 根据编码获取通知书类型名称
+const getNoticeTypeName = (code) => {
+  return NOTICE_TYPE_MAP[code] || ''
+}
+
+// 通知书类型相关工具函数（供组件内使用）
+const noticeTypeUtils = {
+  NOTICE_TYPE_MAP,
+  generateNoticeTypeOptions,
+  getNoticeTypeCode,
+  getNoticeTypeName
+}
+
 // 搜索筛选器配置
 const searchFilters = [
   {
     key: 'notice_type',
     label: '通知书类型',
     type: 'select',
-    options: [
-      { label: '第一次审查意见通知书', value: '第一次审查意见通知书' },
-      { label: '第二次审查意见通知书', value: '第二次审查意见通知书' },
-      { label: '第三次审查意见通知书', value: '第三次审查意见通知书' },
-      { label: '发明专利申请公布及进入实质审查阶段通知书', value: '发明专利申请公布及进入实质审查阶段通知书' },
-      { label: '授予发明专利权通知书', value: '授予发明专利权通知书' },
-      { label: '驳回决定', value: '驳回决定' },
-      { label: '补正通知书', value: '补正通知书' },
-      { label: '视为撤回通知书', value: '视为撤回通知书' }
-    ]
+    options: generateNoticeTypeOptions()
   },
   {
     key: 'status',

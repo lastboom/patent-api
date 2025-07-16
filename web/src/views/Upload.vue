@@ -309,10 +309,21 @@ const removeFile = (index) => {
   ElMessage.info('文件已移除')
 }
 
-const clearFiles = () => {
+const clearFiles = (showMessage = true) => {
   fileList.value = []
   uploadRef.value.clearFiles()
-  ElMessage.info('已清空所有文件')
+  
+  // 重置上传状态
+  uploadProgress.value = 0
+  uploadStatus.value = ''
+  progressText.value = ''
+  uploadSpeed.value = '0 KB/s'
+  remainingTime.value = '计算中...'
+  uploadStartTime = 0
+  
+  if (showMessage) {
+    ElMessage.info('已清空所有文件')
+  }
 }
 
 const submitUpload = async () => {
@@ -331,15 +342,24 @@ const submitUpload = async () => {
       currentFile.value = file
       file.uploading = true
       
-      // 模拟上传进度
+      // 重置上传开始时间
+      uploadStartTime = 0
+      
       progressText.value = `正在上传第 ${i + 1} 个文件，共 ${fileList.value.length} 个`
       
       const formData = new FormData()
       formData.append('file', file.raw)
       
-      // 这里需要替换为实际的上传API
-      await uploadFile(formData, (progress) => {
-        uploadProgress.value = Math.round(((i / fileList.value.length) + (progress / 100 / fileList.value.length)) * 100)
+      // 使用实际的上传API
+      await noticeApi.uploadFile(formData, (progressEvent) => {
+        // 计算当前文件的上传进度
+        const currentFileProgress = Math.round((progressEvent.loaded * 100) / progressEvent.total)
+        // 计算总体进度
+        const totalProgress = Math.round(((i / fileList.value.length) + (currentFileProgress / 100 / fileList.value.length)) * 100)
+        uploadProgress.value = totalProgress
+        
+        // 更新上传速度和剩余时间
+        updateUploadStats(progressEvent)
       })
       
       file.uploading = false
@@ -350,10 +370,15 @@ const submitUpload = async () => {
     progressText.value = '所有文件上传完成！'
     ElMessage.success('文件上传成功！')
     
+    // 延迟清空文件列表，让用户看到成功状态
+    setTimeout(() => {
+      clearFiles(false)
+    }, 2000)
+    
   } catch (error) {
     uploadStatus.value = 'exception'
     progressText.value = '上传失败，请重试'
-    ElMessage.error('上传失败: ' + error.message)
+    ElMessage.error('上传失败: ' + (error.response?.data?.message || error.message))
     
     if (currentFile.value) {
       currentFile.value.uploading = false
@@ -365,25 +390,41 @@ const submitUpload = async () => {
   }
 }
 
-// 模拟上传文件方法
-const uploadFile = (formData, onProgress) => {
-  return new Promise((resolve, reject) => {
-    // 模拟上传进度
-    let progress = 0
-    const interval = setInterval(() => {
-      progress += Math.random() * 10
-      if (progress >= 100) {
-        progress = 100
-        clearInterval(interval)
-        resolve()
-      }
-      onProgress(progress)
-      
-      // 更新上传速度和剩余时间（模拟数据）
-      uploadSpeed.value = `${Math.floor(Math.random() * 500 + 100)} KB/s`
-      remainingTime.value = `${Math.floor((100 - progress) / 10)} 秒`
-    }, 200)
-  })
+// 上传开始时间
+let uploadStartTime = 0
+
+// 更新上传统计信息
+const updateUploadStats = (progressEvent) => {
+  if (uploadStartTime === 0) {
+    uploadStartTime = Date.now()
+  }
+  
+  const currentTime = Date.now()
+  const elapsedTime = (currentTime - uploadStartTime) / 1000 // 秒
+  
+  if (elapsedTime > 0) {
+    const speed = progressEvent.loaded / elapsedTime // bytes per second
+    uploadSpeed.value = formatSpeed(speed)
+    
+    // 估算剩余时间
+    const remainingBytes = progressEvent.total - progressEvent.loaded
+    const estimatedSeconds = remainingBytes / speed
+    remainingTime.value = formatTime(estimatedSeconds)
+  }
+}
+
+// 格式化速度
+const formatSpeed = (bytesPerSecond) => {
+  if (bytesPerSecond < 1024) return `${bytesPerSecond.toFixed(0)} B/s`
+  if (bytesPerSecond < 1024 * 1024) return `${(bytesPerSecond / 1024).toFixed(1)} KB/s`
+  return `${(bytesPerSecond / (1024 * 1024)).toFixed(1)} MB/s`
+}
+
+// 格式化时间
+const formatTime = (seconds) => {
+  if (seconds < 60) return `${seconds.toFixed(0)}秒`
+  if (seconds < 3600) return `${(seconds / 60).toFixed(0)}分钟`
+  return `${(seconds / 3600).toFixed(1)}小时`
 }
 
 // 工具方法

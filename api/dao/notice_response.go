@@ -19,6 +19,8 @@ type NoticeResponseEN struct {
 	ApplicationNumber string     `json:"application_number"`
 	IssueDate         *time.Time `json:"issue_date"`
 	ReplyDate         *time.Time `json:"reply_date"`
+	FeeReminderDate   *time.Time `json:"fee_reminder_date"` // 费用提醒日期
+	FeeReminderType   string     `json:"fee_reminder_type"` // 费用提醒类型
 	SignatureInfo     string     `json:"signature_info"`
 	RegistrationCode  string     `json:"registration_code"`
 	DownloadDate      string     `json:"download_date"`
@@ -159,6 +161,8 @@ func ConvertToNoticeListResponse(notice model.PatentNotice, includeDetails bool)
 		ApplicationNumber: notice.SHENQINGBH,
 		IssueDate:         notice.FAWENRQ,
 		ReplyDate:         notice.DAFURQ,
+		FeeReminderDate:   notice.FeeReminderDate,
+		FeeReminderType:   notice.FeeReminderType,
 		SignatureInfo:     notice.QIANMINGXX,
 		RegistrationCode:  notice.ZHUCEDM,
 		DownloadDate:      notice.XIAZAIRQ,

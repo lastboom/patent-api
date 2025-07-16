@@ -85,9 +85,20 @@ export const noticeApi = {
       mappedParams.endDate = params.issue_date[1]
     }
     
+    // 答复日期范围
+    if (params.reply_date && Array.isArray(params.reply_date) && params.reply_date.length === 2) {
+      mappedParams.replyStartDate = params.reply_date[0]
+      mappedParams.replyEndDate = params.reply_date[1]
+    }
+    
+    // 状态
+    if (params.status) {
+      mappedParams.status = params.status
+    }
+    
     // 保留其他参数
     Object.keys(params).forEach(key => {
-      if (!['notice_number', 'application_number', 'notice_type', 'issue_date'].includes(key)) {
+      if (!['notice_number', 'application_number', 'notice_type', 'issue_date', 'reply_date', 'status'].includes(key)) {
         mappedParams[key] = params[key]
       }
     })

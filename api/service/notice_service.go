@@ -1183,35 +1183,10 @@ func (s *NoticeService) GetFeeReminderStats() (map[string]interface{}, error) {
 
 // BatchUpdateFeeReminders 批量更新费用提醒信息
 func (s *NoticeService) BatchUpdateFeeReminders() error {
-	// 查询所有有申请日期的通知书
-	var notices []model.PatentNotice
-	err := s.db.Where("shenqingr IS NOT NULL AND tongzhismc IS NOT NULL AND tongzhismc != ''").
-		Find(&notices).Error
-	if err != nil {
-		return fmt.Errorf("查询通知书失败: %v", err)
-	}
+	// 使用PatentParser中的批量更新方法
+	patentParser := parser.NewPatentParser(s.db)
 
-	successCount := 0
-	errorCount := 0
-
-	for _, notice := range notices {
-		if notice.SHENQINGR != nil {
-			// 计算费用提醒日期
-			reminderDate := s.calculateFeeReminderDate(notice.TONGZHISMC, *notice.SHENQINGR)
-
-			// 更新费用提醒信息
-			err := s.UpdateFeeReminderInfo(notice.ID, reminderDate, notice.TONGZHISMC)
-			if err != nil {
-				log.Printf("⚠️  更新通知书费用提醒失败 (ID: %d): %v", notice.ID, err)
-				errorCount++
-			} else {
-				successCount++
-			}
-		}
-	}
-
-	log.Printf("✅ 批量更新完成 - 成功: %d, 失败: %d", successCount, errorCount)
-	return nil
+	return patentParser.BatchUpdateFeeReminderDates()
 }
 
 // calculateFeeReminderDate 计算费用提醒日期

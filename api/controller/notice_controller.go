@@ -91,12 +91,16 @@ func (c *NoticeController) GetNoticeList(w http.ResponseWriter, r *http.Request)
 
 		// 解析日期参数
 		if startDateStr := c.GetParam(r, "startDate"); startDateStr != "" {
-			if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
+			if startDate, err := time.Parse("2006-01-02T15:04:05.000Z", startDateStr); err == nil {
+				query.StartDate = &startDate
+			} else if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
 				query.StartDate = &startDate
 			}
 		}
 		if endDateStr := c.GetParam(r, "endDate"); endDateStr != "" {
-			if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
+			if endDate, err := time.Parse("2006-01-02T15:04:05.000Z", endDateStr); err == nil {
+				query.EndDate = &endDate
+			} else if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
 				query.EndDate = &endDate
 			}
 		}
@@ -135,16 +139,37 @@ func (c *NoticeController) GetNoticeListWithDetails(w http.ResponseWriter, r *ht
 		query.Keyword = c.GetParam(r, "keyword")
 		query.ShenqingBH = c.GetParam(r, "shenqingBH")
 		query.Tongzhismc = c.GetParam(r, "tongzhismc")
+		query.Status = c.GetParam(r, "status")
 
-		// 解析日期参数
+		// 解析发文日期参数
 		if startDateStr := c.GetParam(r, "startDate"); startDateStr != "" {
-			if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
+			if startDate, err := time.Parse("2006-01-02T15:04:05.000Z", startDateStr); err == nil {
+				query.StartDate = &startDate
+			} else if startDate, err := time.Parse("2006-01-02", startDateStr); err == nil {
 				query.StartDate = &startDate
 			}
 		}
 		if endDateStr := c.GetParam(r, "endDate"); endDateStr != "" {
-			if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
+			if endDate, err := time.Parse("2006-01-02T15:04:05.000Z", endDateStr); err == nil {
 				query.EndDate = &endDate
+			} else if endDate, err := time.Parse("2006-01-02", endDateStr); err == nil {
+				query.EndDate = &endDate
+			}
+		}
+
+		// 解析答复日期参数
+		if replyStartDateStr := c.GetParam(r, "replyStartDate"); replyStartDateStr != "" {
+			if replyStartDate, err := time.Parse("2006-01-02T15:04:05.000Z", replyStartDateStr); err == nil {
+				query.ReplyStartDate = &replyStartDate
+			} else if replyStartDate, err := time.Parse("2006-01-02", replyStartDateStr); err == nil {
+				query.ReplyStartDate = &replyStartDate
+			}
+		}
+		if replyEndDateStr := c.GetParam(r, "replyEndDate"); replyEndDateStr != "" {
+			if replyEndDate, err := time.Parse("2006-01-02T15:04:05.000Z", replyEndDateStr); err == nil {
+				query.ReplyEndDate = &replyEndDate
+			} else if replyEndDate, err := time.Parse("2006-01-02", replyEndDateStr); err == nil {
+				query.ReplyEndDate = &replyEndDate
 			}
 		}
 	}

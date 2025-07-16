@@ -3,16 +3,22 @@ package controller
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
+
+	"patent-api/api/service"
 )
 
 // FeeScheduleController 费用缴费计划控制器
 type FeeScheduleController struct {
 	BaseController
+	feeScheduleService *service.FeeScheduleService
 }
 
 // NewFeeScheduleController 创建费用缴费计划控制器
 func NewFeeScheduleController() *FeeScheduleController {
-	return &FeeScheduleController{}
+	return &FeeScheduleController{
+		feeScheduleService: service.NewFeeScheduleService(),
+	}
 }
 
 // CreateFeeSchedule 创建费用缴费计划
@@ -37,18 +43,36 @@ func (c *FeeScheduleController) GetFeeScheduleDetail(w http.ResponseWriter, r *h
 
 // GetFeeScheduleList 获取费用缴费计划列表
 func (c *FeeScheduleController) GetFeeScheduleList(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"code":    200,
-		"message": "获取费用缴费计划列表成功",
-		"data": map[string]interface{}{
-			"list":        []interface{}{},
-			"total":       0,
-			"page":        1,
-			"page_size":   20,
-			"total_pages": 0,
-		},
-	})
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 解析查询参数
+	pageParams := c.ParsePageParams(r)
+
+	req := &service.FeeScheduleListRequest{
+		Page:       pageParams.Page,
+		PageSize:   pageParams.PageSize,
+		Search:     c.GetParam(r, "search"),
+		Shenqingbh: c.GetParam(r, "shenqingbh"),
+		PatentType: c.GetParam(r, "patent_type"),
+	}
+
+	// 解析isActive参数
+	if isActiveStr := c.GetParam(r, "is_active"); isActiveStr != "" {
+		if isActive, err := strconv.ParseBool(isActiveStr); err == nil {
+			req.IsActive = &isActive
+		}
+	}
+
+	// 调用服务层
+	result, err := c.feeScheduleService.GetFeeScheduleList(req)
+	if err != nil {
+		c.HandleError(w, err, "获取费用缴费计划列表失败")
+		return
+	}
+
+	c.HandlePageSuccess(w, result.List, result.Total, result.Page, result.PageSize)
 }
 
 // UpdateFeeSchedule 更新费用缴费计划
@@ -113,13 +137,16 @@ func (c *FeeScheduleController) GetExpiringFeeSchedules(w http.ResponseWriter, r
 
 // GetFeeScheduleStats 获取费用缴费计划统计
 func (c *FeeScheduleController) GetFeeScheduleStats(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"code":    200,
-		"message": "获取费用缴费计划统计成功",
-		"data": map[string]interface{}{
-			"total_count":  0,
-			"active_count": 0,
-		},
-	})
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 调用服务层获取统计数据
+	stats, err := c.feeScheduleService.GetFeeScheduleStats()
+	if err != nil {
+		c.HandleError(w, err, "获取费用缴费计划统计失败")
+		return
+	}
+
+	c.HandleSuccess(w, stats)
 }

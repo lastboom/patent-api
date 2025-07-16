@@ -25,13 +25,16 @@ func NewNoticeDAO(db *gorm.DB) *NoticeDAO {
 
 // NoticeListQuery 通知书列表查询参数
 type NoticeListQuery struct {
-	Keyword    string     `json:"keyword"`    // 关键字搜索
-	ShenqingBH string     `json:"shenqingBH"` // 申请号
-	Tongzhismc string     `json:"tongzhismc"` // 通知书类型
-	StartDate  *time.Time `json:"startDate"`  // 开始日期
-	EndDate    *time.Time `json:"endDate"`    // 结束日期
-	Page       int        `json:"page"`
-	PageSize   int        `json:"pageSize"`
+	Keyword        string     `json:"keyword"`        // 关键字搜索
+	ShenqingBH     string     `json:"shenqingBH"`     // 申请号
+	Tongzhismc     string     `json:"tongzhismc"`     // 通知书类型
+	StartDate      *time.Time `json:"startDate"`      // 开始日期（发文日期）
+	EndDate        *time.Time `json:"endDate"`        // 结束日期（发文日期）
+	ReplyStartDate *time.Time `json:"replyStartDate"` // 答复开始日期
+	ReplyEndDate   *time.Time `json:"replyEndDate"`   // 答复结束日期
+	Status         string     `json:"status"`         // 状态
+	Page           int        `json:"page"`
+	PageSize       int        `json:"pageSize"`
 }
 
 // NoticeListResult 通知书列表结果
@@ -61,12 +64,25 @@ func (d *NoticeDAO) GetNoticeList(query *NoticeListQuery) (*NoticeListResult, er
 		db = db.Where("tongzhismc LIKE ?", "%"+query.Tongzhismc+"%")
 	}
 
-	// 日期范围搜索
+	// 发文日期范围搜索
 	if query.StartDate != nil {
 		db = db.Where("fawenrq >= ?", query.StartDate)
 	}
 	if query.EndDate != nil {
 		db = db.Where("fawenrq <= ?", query.EndDate)
+	}
+
+	// 答复日期范围搜索
+	if query.ReplyStartDate != nil {
+		db = db.Where("dafurq >= ?", query.ReplyStartDate)
+	}
+	if query.ReplyEndDate != nil {
+		db = db.Where("dafurq <= ?", query.ReplyEndDate)
+	}
+
+	// 状态搜索
+	if query.Status != "" {
+		db = db.Where("zhuangtai = ?", query.Status)
 	}
 
 	// 获取总数
@@ -231,12 +247,25 @@ func (d *NoticeDAO) GetNoticeListWithDetails(query *NoticeListQuery) (*NoticeLis
 		db = db.Where("tongzhismc LIKE ?", "%"+query.Tongzhismc+"%")
 	}
 
-	// 日期范围搜索
+	// 发文日期范围搜索
 	if query.StartDate != nil {
 		db = db.Where("fawenrq >= ?", query.StartDate)
 	}
 	if query.EndDate != nil {
 		db = db.Where("fawenrq <= ?", query.EndDate)
+	}
+
+	// 答复日期范围搜索
+	if query.ReplyStartDate != nil {
+		db = db.Where("dafurq >= ?", query.ReplyStartDate)
+	}
+	if query.ReplyEndDate != nil {
+		db = db.Where("dafurq <= ?", query.ReplyEndDate)
+	}
+
+	// 状态搜索
+	if query.Status != "" {
+		db = db.Where("zhuangtai = ?", query.Status)
 	}
 
 	// 获取总数

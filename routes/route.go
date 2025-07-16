@@ -124,6 +124,7 @@ func SetupRoutes(noticeController *controller.NoticeController) {
 	http.HandleFunc("/api/notice/detail", middleware.CORSMiddleware(noticeController.GetNoticeDetail))
 	http.HandleFunc("/api/notice/stats", middleware.CORSMiddleware(noticeController.GetNoticeStats))
 	http.HandleFunc("/api/notice/expired", middleware.CORSMiddleware(noticeController.GetExpiredNotices))
+	http.HandleFunc("/api/notice/expired/stats", middleware.CORSMiddleware(noticeController.GetExpiredNoticesStats))
 	http.HandleFunc("/api/notice/update-status", middleware.CORSMiddleware(noticeController.UpdateNoticeStatus))
 	http.HandleFunc("/api/notice/delete", middleware.CORSMiddleware(noticeController.DeleteNotice))
 	http.HandleFunc("/api/notice/batch-update-status", middleware.CORSMiddleware(noticeController.BatchUpdateStatus))
@@ -140,6 +141,10 @@ func SetupRoutes(noticeController *controller.NoticeController) {
 	http.HandleFunc("/api/notice/fee-reminders/update", middleware.CORSMiddleware(noticeController.UpdateFeeReminderInfo))
 	http.HandleFunc("/api/notice/fee-reminders/stats", middleware.CORSMiddleware(noticeController.GetFeeReminderStats))
 	http.HandleFunc("/api/notice/fee-reminders/batch-update", middleware.CORSMiddleware(noticeController.BatchUpdateFeeReminders))
+
+	// 距离缴费日天数相关接口
+	http.HandleFunc("/api/notice/next-fee-due-days/update", middleware.CORSMiddleware(noticeController.UpdateNextFeeDueDays))
+	http.HandleFunc("/api/notice/next-fee-due-days/batch-update", middleware.CORSMiddleware(noticeController.BatchUpdateNextFeeDueDays))
 
 	// 通知管理接口
 	http.HandleFunc("/api/notification/create", middleware.CORSMiddleware(notificationController.CreateNotification))

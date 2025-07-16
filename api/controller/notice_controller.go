@@ -157,6 +157,22 @@ func (c *NoticeController) GetNoticeListWithDetails(w http.ResponseWriter, r *ht
 			}
 		}
 
+		// 解析申请日期参数
+		if applicationStartDateStr := c.GetParam(r, "applicationStartDate"); applicationStartDateStr != "" {
+			if applicationStartDate, err := time.Parse("2006-01-02T15:04:05.000Z", applicationStartDateStr); err == nil {
+				query.ApplicationStartDate = &applicationStartDate
+			} else if applicationStartDate, err := time.Parse("2006-01-02", applicationStartDateStr); err == nil {
+				query.ApplicationStartDate = &applicationStartDate
+			}
+		}
+		if applicationEndDateStr := c.GetParam(r, "applicationEndDate"); applicationEndDateStr != "" {
+			if applicationEndDate, err := time.Parse("2006-01-02T15:04:05.000Z", applicationEndDateStr); err == nil {
+				query.ApplicationEndDate = &applicationEndDate
+			} else if applicationEndDate, err := time.Parse("2006-01-02", applicationEndDateStr); err == nil {
+				query.ApplicationEndDate = &applicationEndDate
+			}
+		}
+
 		// 解析答复日期参数
 		if replyStartDateStr := c.GetParam(r, "replyStartDate"); replyStartDateStr != "" {
 			if replyStartDate, err := time.Parse("2006-01-02T15:04:05.000Z", replyStartDateStr); err == nil {
@@ -299,6 +315,22 @@ func (c *NoticeController) GetExpiredNotices(w http.ResponseWriter, r *http.Requ
 	result, err := c.noticeService.GetExpiredNotices(days)
 	if err != nil {
 		c.HandleError(w, err, "获取即将到期通知书失败")
+		return
+	}
+
+	c.HandleSuccess(w, result)
+}
+
+// GetExpiredNoticesStats 获取即将到期的通知书统计（分类统计）
+func (c *NoticeController) GetExpiredNoticesStats(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"GET"}) {
+		return
+	}
+
+	// 调用服务层
+	result, err := c.noticeService.GetExpiredNoticesStats()
+	if err != nil {
+		c.HandleError(w, err, "获取即将到期通知书统计失败")
 		return
 	}
 
@@ -985,4 +1017,44 @@ func (c *NoticeController) BatchUpdateFeeReminders(w http.ResponseWriter, r *htt
 	}
 
 	c.HandleSuccess(w, map[string]string{"message": "批量更新费用提醒信息成功"})
+}
+
+// UpdateNextFeeDueDays 更新距离下一个缴费日天数
+func (c *NoticeController) UpdateNextFeeDueDays(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	var req struct {
+		NoticeID       uint `json:"notice_id"`
+		NextFeeDueDays int  `json:"next_fee_due_days"`
+	}
+
+	if err := c.ParseJSON(r, &req); err != nil {
+		c.HandleValidationError(w, err)
+		return
+	}
+
+	err := c.noticeService.UpdateNextFeeDueDays(req.NoticeID, req.NextFeeDueDays)
+	if err != nil {
+		c.HandleError(w, err, "更新失败")
+		return
+	}
+
+	c.HandleSuccess(w, map[string]string{"message": "更新成功"})
+}
+
+// BatchUpdateNextFeeDueDays 批量更新距离下一个缴费日天数
+func (c *NoticeController) BatchUpdateNextFeeDueDays(w http.ResponseWriter, r *http.Request) {
+	if !c.CheckMethod(w, r, []string{"POST"}) {
+		return
+	}
+
+	err := c.noticeService.BatchUpdateNextFeeDueDays()
+	if err != nil {
+		c.HandleError(w, err, "批量更新失败")
+		return
+	}
+
+	c.HandleSuccess(w, map[string]string{"message": "批量更新成功"})
 }

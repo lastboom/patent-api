@@ -215,6 +215,11 @@ func (s *NoticeService) GetExpiredNotices(days int) ([]map[string]interface{}, e
 	return result, nil
 }
 
+// GetExpiredNoticesStats 获取即将到期的通知书统计（分类统计）
+func (s *NoticeService) GetExpiredNoticesStats() (map[string]interface{}, error) {
+	return s.noticeDAO.GetExpiredNoticesStats()
+}
+
 // UpdateNoticeStatus 更新通知书状态
 func (s *NoticeService) UpdateNoticeStatus(tongzhisbh, status string) error {
 	// 先根据通知书编号获取ID
@@ -1208,4 +1213,14 @@ func (s *NoticeService) calculateFeeReminderDate(noticeType string, applicationD
 	}
 
 	return &reminderDate
+}
+
+// UpdateNextFeeDueDays 更新距离下一个缴费日天数
+func (s *NoticeService) UpdateNextFeeDueDays(noticeID uint, nextFeeDueDays int) error {
+	return s.noticeDAO.UpdateNextFeeDueDays(noticeID, nextFeeDueDays)
+}
+
+// BatchUpdateNextFeeDueDays 批量更新距离下一个缴费日天数
+func (s *NoticeService) BatchUpdateNextFeeDueDays() error {
+	return s.noticeDAO.BatchUpdateNextFeeDueDays()
 }

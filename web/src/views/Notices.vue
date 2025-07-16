@@ -88,11 +88,11 @@
           value-format="YYYY-MM-DD"
         />
       </el-form-item>
-      <el-form-item label="答复日期" prop="reply_date">
+      <el-form-item label="申请日期" prop="application_date">
         <el-date-picker
-          v-model="formData.reply_date"
+          v-model="formData.application_date"
           type="date"
-          placeholder="请选择答复日期"
+          placeholder="请选择申请日期"
           value-format="YYYY-MM-DD"
         />
       </el-form-item>
@@ -330,8 +330,10 @@ const columnSettings = ref([
   { prop: 'notice_type', label: '通知书类型', visible: true, fixed: false, width: 180, hasWidth: true },
   { prop: 'invention_title', label: '发明名称', visible: true, fixed: false, minWidth: 200, hasWidth: false },
   { prop: 'issue_date', label: '发文日期', visible: true, fixed: false, width: 120, hasWidth: true },
-  { prop: 'reply_date', label: '答复日期', visible: true, fixed: false, width: 120, hasWidth: true },
-  { prop: 'fee_reminder_date', label: '费用提醒时间', visible: true, fixed: false, width: 150, hasWidth: true },
+  { prop: 'application_date', label: '申请日期', visible: true, fixed: false, width: 120, hasWidth: true },
+  { prop: 'reminder_date', label: '提醒日期', visible: true, fixed: false, width: 150, hasWidth: true },
+  { prop: 'reminder_type', label: '提醒类型', visible: true, fixed: false, width: 120, hasWidth: true },
+  { prop: 'next_fee_due_days', label: '距离缴费日天数', visible: true, fixed: false, width: 150, hasWidth: true },
   { prop: 'status', label: '状态', visible: true, fixed: false, width: 100, hasWidth: true },
   { prop: 'created_at', label: '创建时间', visible: false, fixed: false, width: 150, hasWidth: true },
   { prop: 'updated_at', label: '更新时间', visible: false, fixed: false, width: 150, hasWidth: true },
@@ -371,9 +373,37 @@ const visibleColumns = computed(() => {
       if (col.prop === 'notice_type') {
         column.type = 'tag'
         column.tagType = 'info'
-      } else if (col.prop === 'issue_date' || col.prop === 'reply_date' || col.prop === 'fee_reminder_date') {
+      } else if (col.prop === 'issue_date' || col.prop === 'application_date' || col.prop === 'reminder_date') {
         column.type = 'date'
         column.formatter = (value) => formatDate(value)
+      } else if (col.prop === 'reminder_type') {
+        column.formatter = (value) => {
+          if (!value) return '-'
+          return value === '缴费' ? '缴费' : '答复'
+        }
+        column.cellClass = (row) => {
+          if (row.reminder_type === '缴费') {
+            return 'text-primary'
+          } else if (row.reminder_type === '答复') {
+            return 'text-warning'
+          }
+          return ''
+        }
+      } else if (col.prop === 'next_fee_due_days') {
+        column.formatter = (value) => {
+          if (value === null || value === undefined || value === 0) {
+            return '-'
+          }
+          return `${value}天`
+        }
+        column.cellClass = (row) => {
+          if (row.next_fee_due_days <= 30 && row.next_fee_due_days > 0) {
+            return 'text-warning'
+          } else if (row.next_fee_due_days <= 0) {
+            return 'text-danger'
+          }
+          return 'text-success'
+        }
       } else if (col.prop === 'status') {
         column.type = 'tag'
         column.tagType = (value) => getStatusTagType(value)
@@ -526,10 +556,11 @@ const searchFilters = [
     type: 'daterange'
   },
   {
-    key: 'reply_date',
-    label: '答复日期',
+    key: 'application_date',
+    label: '申请日期',
     type: 'daterange'
   }
+  // reminder_date、reminder_type、next_fee_due_days已隐藏
 ]
 
 // 操作配置

@@ -85,10 +85,16 @@ export const noticeApi = {
       mappedParams.endDate = params.issue_date[1]
     }
     
-    // 答复日期范围
-    if (params.reply_date && Array.isArray(params.reply_date) && params.reply_date.length === 2) {
-      mappedParams.replyStartDate = params.reply_date[0]
-      mappedParams.replyEndDate = params.reply_date[1]
+    // 申请日期范围
+    if (params.application_date && Array.isArray(params.application_date) && params.application_date.length === 2) {
+      mappedParams.applicationStartDate = params.application_date[0]
+      mappedParams.applicationEndDate = params.application_date[1]
+    }
+    
+    // 费用提醒日期范围
+    if (params.fee_reminder_date && Array.isArray(params.fee_reminder_date) && params.fee_reminder_date.length === 2) {
+      mappedParams.feeReminderStartDate = params.fee_reminder_date[0]
+      mappedParams.feeReminderEndDate = params.fee_reminder_date[1]
     }
     
     // 状态
@@ -98,7 +104,7 @@ export const noticeApi = {
     
     // 保留其他参数
     Object.keys(params).forEach(key => {
-      if (!['notice_number', 'application_number', 'notice_type', 'issue_date', 'reply_date', 'status'].includes(key)) {
+      if (!['notice_number', 'application_number', 'notice_type', 'issue_date', 'application_date', 'status'].includes(key)) {
         mappedParams[key] = params[key]
       }
     })
@@ -483,6 +489,11 @@ export const feeReminderApi = {
   // 获取缴费提醒列表
   getFeeReminders(params = {}) {
     return api.get('/fee-reminder/list', { params })
+  },
+
+  // 兼容useTable自动加载
+  getList(params = {}) {
+    return this.getFeeReminders(params)
   },
   
   // 获取缴费提醒详情

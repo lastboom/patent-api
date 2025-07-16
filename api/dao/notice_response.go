@@ -17,10 +17,12 @@ type NoticeResponseEN struct {
 	InventionTitle    string     `json:"invention_title"`
 	SerialNumber      string     `json:"serial_number"`
 	ApplicationNumber string     `json:"application_number"`
+	ApplicationDate   *time.Time `json:"application_date"`
 	IssueDate         *time.Time `json:"issue_date"`
 	ReplyDate         *time.Time `json:"reply_date"`
-	FeeReminderDate   *time.Time `json:"fee_reminder_date"` // 费用提醒日期
-	FeeReminderType   string     `json:"fee_reminder_type"` // 费用提醒类型
+	ReminderDate      *time.Time `json:"reminder_date"`     // 修改：提醒日期
+	ReminderType      string     `json:"reminder_type"`     // 修改：提醒类型（缴费/答复）
+	NextFeeDueDays    int        `json:"next_fee_due_days"` // 距离下一个缴费日天数
 	SignatureInfo     string     `json:"signature_info"`
 	RegistrationCode  string     `json:"registration_code"`
 	DownloadDate      string     `json:"download_date"`
@@ -159,10 +161,12 @@ func ConvertToNoticeListResponse(notice model.PatentNotice, includeDetails bool)
 		InventionTitle:    notice.FAMINGMC,
 		SerialNumber:      notice.FAWENXLH,
 		ApplicationNumber: notice.SHENQINGBH,
+		ApplicationDate:   notice.SHENQINGR,
 		IssueDate:         notice.FAWENRQ,
 		ReplyDate:         notice.DAFURQ,
-		FeeReminderDate:   notice.FeeReminderDate,
-		FeeReminderType:   notice.FeeReminderType,
+		ReminderDate:      notice.ReminderDate,
+		ReminderType:      notice.ReminderType,
+		NextFeeDueDays:    notice.NextFeeDueDays,
 		SignatureInfo:     notice.QIANMINGXX,
 		RegistrationCode:  notice.ZHUCEDM,
 		DownloadDate:      notice.XIAZAIRQ,

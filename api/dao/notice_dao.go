@@ -10,6 +10,8 @@ import (
 
 	"encoding/xml"
 
+	"patent-api/internal/parser"
+
 	"gorm.io/gorm"
 )
 
@@ -25,16 +27,20 @@ func NewNoticeDAO(db *gorm.DB) *NoticeDAO {
 
 // NoticeListQuery 通知书列表查询参数
 type NoticeListQuery struct {
-	Keyword        string     `json:"keyword"`        // 关键字搜索
-	ShenqingBH     string     `json:"shenqingBH"`     // 申请号
-	Tongzhismc     string     `json:"tongzhismc"`     // 通知书类型
-	StartDate      *time.Time `json:"startDate"`      // 开始日期（发文日期）
-	EndDate        *time.Time `json:"endDate"`        // 结束日期（发文日期）
-	ReplyStartDate *time.Time `json:"replyStartDate"` // 答复开始日期
-	ReplyEndDate   *time.Time `json:"replyEndDate"`   // 答复结束日期
-	Status         string     `json:"status"`         // 状态
-	Page           int        `json:"page"`
-	PageSize       int        `json:"pageSize"`
+	Keyword              string     `json:"keyword"`              // 关键字搜索
+	ShenqingBH           string     `json:"shenqingBH"`           // 申请号
+	Tongzhismc           string     `json:"tongzhismc"`           // 通知书类型
+	StartDate            *time.Time `json:"startDate"`            // 开始日期（发文日期）
+	EndDate              *time.Time `json:"endDate"`              // 结束日期（发文日期）
+	ApplicationStartDate *time.Time `json:"applicationStartDate"` // 申请开始日期
+	ApplicationEndDate   *time.Time `json:"applicationEndDate"`   // 申请结束日期
+	ReplyStartDate       *time.Time `json:"replyStartDate"`       // 答复开始日期
+	ReplyEndDate         *time.Time `json:"replyEndDate"`         // 答复结束日期
+	FeeReminderStartDate *time.Time `json:"feeReminderStartDate"` // 费用提醒开始日期
+	FeeReminderEndDate   *time.Time `json:"feeReminderEndDate"`   // 费用提醒结束日期
+	Status               string     `json:"status"`               // 状态
+	Page                 int        `json:"page"`
+	PageSize             int        `json:"pageSize"`
 }
 
 // NoticeListResult 通知书列表结果
@@ -70,6 +76,14 @@ func (d *NoticeDAO) GetNoticeList(query *NoticeListQuery) (*NoticeListResult, er
 	}
 	if query.EndDate != nil {
 		db = db.Where("fawenrq <= ?", query.EndDate)
+	}
+
+	// 申请日期范围搜索
+	if query.ApplicationStartDate != nil {
+		db = db.Where("shenqingr >= ?", query.ApplicationStartDate)
+	}
+	if query.ApplicationEndDate != nil {
+		db = db.Where("shenqingr <= ?", query.ApplicationEndDate)
 	}
 
 	// 答复日期范围搜索
@@ -173,6 +187,40 @@ func (d *NoticeDAO) GetExpiredNotices(days int) ([]model.PatentNotice, error) {
 	return notices, nil
 }
 
+// GetExpiredNoticesStats 获取即将到期的通知书统计（分类统计）
+func (d *NoticeDAO) GetExpiredNoticesStats() (map[string]interface{}, error) {
+	var urgentCount int64   // 紧急到期 (≤3天)
+	var upcomingCount int64 // 即将到期 (≤7天)
+	var totalCount int64    // 总数
+
+	// 紧急到期 (≤3天)
+	if err := d.db.Model(&model.PatentNotice{}).
+		Where("next_fee_due_days BETWEEN 0 AND 3").
+		Count(&urgentCount).Error; err != nil {
+		return nil, fmt.Errorf("获取紧急到期通知书数量失败: %v", err)
+	}
+
+	// 即将到期 (≤7天)
+	if err := d.db.Model(&model.PatentNotice{}).
+		Where("next_fee_due_days BETWEEN 0 AND 7").
+		Count(&upcomingCount).Error; err != nil {
+		return nil, fmt.Errorf("获取即将到期通知书数量失败: %v", err)
+	}
+
+	// 总数 (≤15天)
+	if err := d.db.Model(&model.PatentNotice{}).
+		Where("next_fee_due_days BETWEEN 0 AND 15").
+		Count(&totalCount).Error; err != nil {
+		return nil, fmt.Errorf("获取总到期通知书数量失败: %v", err)
+	}
+
+	return map[string]interface{}{
+		"urgent":   urgentCount,   // 紧急到期 (≤3天)
+		"upcoming": upcomingCount, // 即将到期 (≤7天)
+		"total":    totalCount,    // 总数 (≤15天)
+	}, nil
+}
+
 // UpdateNoticeStatus 更新通知书状态
 func (d *NoticeDAO) UpdateNoticeStatus(id uint, status string) error {
 	if err := d.db.Model(&model.PatentNotice{}).Where("id = ?", id).
@@ -210,11 +258,9 @@ func (d *NoticeDAO) GetNoticeStats() (map[string]interface{}, error) {
 		return nil, fmt.Errorf("获取今日新增通知书数量失败: %v", err)
 	}
 
-	// 7天内到期
-	expireDate := time.Now().AddDate(0, 0, 7)
+	// 15天内到期（基于距离缴费日天数 next_fee_due_days 字段）
 	if err := d.db.Model(&model.PatentNotice{}).
-		Where("dafurq IS NOT NULL AND dafurq <= ? AND dafurq >= ? AND shifousc != '1'",
-			expireDate, time.Now()).
+		Where("next_fee_due_days BETWEEN 0 AND 15").
 		Count(&expiredCount).Error; err != nil {
 		return nil, fmt.Errorf("获取即将到期通知书数量失败: %v", err)
 	}
@@ -558,4 +604,20 @@ func (d *NoticeDAO) GetFeeReminderStats() (map[string]interface{}, error) {
 	stats["type_stats"] = typeStats
 
 	return stats, nil
+}
+
+// UpdateNextFeeDueDays 更新距离下一个缴费日天数
+func (d *NoticeDAO) UpdateNextFeeDueDays(noticeID uint, nextFeeDueDays int) error {
+	if err := d.db.Model(&model.PatentNotice{}).Where("id = ?", noticeID).
+		Update("next_fee_due_days", nextFeeDueDays).Error; err != nil {
+		return fmt.Errorf("更新距离缴费日天数失败: %v", err)
+	}
+	return nil
+}
+
+// BatchUpdateNextFeeDueDays 批量更新距离下一个缴费日天数
+func (d *NoticeDAO) BatchUpdateNextFeeDueDays() error {
+	// 使用PatentParser中的批量更新方法
+	patentParser := parser.NewPatentParser(d.db)
+	return patentParser.BatchUpdateNextFeeDueDays()
 }

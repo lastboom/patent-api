@@ -60,9 +60,9 @@
           value-format="YYYY-MM-DD HH:mm:ss"
         />
       </el-form-item>
-      <el-form-item label="提醒内容" prop="content">
+      <el-form-item label="提醒内容" prop="reminder_content">
         <el-input
-          v-model="formData.content"
+          v-model="formData.reminder_content"
           type="textarea"
           :rows="3"
           placeholder="请输入提醒内容"
@@ -130,7 +130,7 @@ const columns = [
     formatter: (value) => formatDate(value, 'YYYY-MM-DD HH:mm:ss')
   },
   {
-    prop: 'content',
+    prop: 'reminder_content',
     label: '提醒内容',
     minWidth: 200,
     showOverflowTooltip: true
@@ -232,7 +232,7 @@ const defaultFormData = {
   shenqingbh: '',
   reminder_type: 'payment',
   reminder_date: '',
-  content: '',
+  reminder_content: '',
   contact_info: '',
   status: 'pending'
 }
@@ -249,7 +249,7 @@ const formRules = {
   reminder_date: [
     { required: true, message: '请选择提醒时间', trigger: 'change' }
   ],
-  content: [
+  reminder_content: [
     { required: true, message: '请输入提醒内容', trigger: 'blur' },
     { min: 10, max: 500, message: '提醒内容长度在 10 到 500 个字符', trigger: 'blur' }
   ],

@@ -15,35 +15,36 @@ const (
 
 // PatentNotice 专利通知书信息表 (统一的通知书表)
 type PatentNotice struct {
-	ID              uint       `gorm:"primaryKey;autoIncrement"`
-	TONGZHISBH      string     `gorm:"column:tongzhisbh;index;size:100;comment:通知书编号"` // 通知书编号，允许重复
-	TONGZHISID      string     `gorm:"column:tongzhisid;index;size:100;comment:通知书ID"` // 从XML获取
-	TONGZHISDM      string     `gorm:"column:tongzhisdm;size:50;comment:通知书代码"`        // 对应数据库字段
-	TONGZHISMC      string     `gorm:"column:tongzhismc;size:255;comment:通知书名称"`       // 对应数据库字段
-	FAMINGMC        string     `gorm:"column:famingmc;size:500;comment:发明名称"`
-	FAWENXLH        string     `gorm:"column:fawenxlh;size:100;comment:发文序列号"`
-	SHENQINGBH      string     `gorm:"column:shenqingbh;size:100;comment:申请编号"` // 申请号
-	SHENQINGR       *time.Time `gorm:"column:shenqingr;comment:申请日期"`           // 新增：申请日期
-	FAWENRQ         *time.Time `gorm:"column:fawenrq;comment:发文日期"`
-	DAFURQ          *time.Time `gorm:"column:dafurq;comment:答复日期"`
-	FeeReminderDate *time.Time `gorm:"column:fee_reminder_date;comment:费用提醒日期"`         // 新增：费用提醒日期
-	FeeReminderType string     `gorm:"column:fee_reminder_type;size:50;comment:费用提醒类型"` // 新增：费用提醒类型
-	QIANMINGXX      string     `gorm:"column:qianmingxx;type:text;comment:签名信息"`
-	ZHUCEDM         string     `gorm:"column:zhucedm;size:100;comment:注册代码"`
-	XIAZAIRQ        string     `gorm:"column:xiazairq;size:100;comment:下载日期"`
-	XIAZAICS        string     `gorm:"column:xiazaics;size:100;comment:下载次数"`
-	ZHUANGTAI       string     `gorm:"column:zhuangtai;size:100;comment:状态"`
-	SHIFOUSC        string     `gorm:"column:shifousc;size:100;comment:是否删除"`
-	GongBuH         string     `gorm:"column:gongbuh;size:100;comment:公布号"`
-	GongBuR         string     `gorm:"column:gongbur;size:100;comment:公布日"`
-	JinRuSSR        string     `gorm:"column:jinrussr;size:100;comment:进入实审日"`
-	WaiGuanFLH      string     `gorm:"column:waiguanflh;size:100;comment:外观分类号"`
-	ShouQuanGGH     string     `gorm:"column:shouquanggh;size:100;comment:授权公告号"`
-	ShouQuanGGR     string     `gorm:"column:shouquanggr;size:100;comment:授权公告日"`
-	DaoChuZT        string     `gorm:"column:daochuzt;size:100;comment:导出状态"`
-	NEIBUBH         string     `gorm:"column:neibubh;size:100;comment:内部编号"`
-	ShouCiNFND      string     `gorm:"column:shoucinf_nd;size:20;comment:首次年费年度"`
-	QIANZHANGBJ     string     `gorm:"column:qianzhangbj;size:100;comment:签章标记"`
+	ID             uint       `gorm:"primaryKey;autoIncrement"`
+	TONGZHISBH     string     `gorm:"column:tongzhisbh;index;size:100;comment:通知书编号"` // 通知书编号，允许重复
+	TONGZHISID     string     `gorm:"column:tongzhisid;index;size:100;comment:通知书ID"` // 从XML获取
+	TONGZHISDM     string     `gorm:"column:tongzhisdm;size:50;comment:通知书代码"`        // 对应数据库字段
+	TONGZHISMC     string     `gorm:"column:tongzhismc;size:255;comment:通知书名称"`       // 对应数据库字段
+	FAMINGMC       string     `gorm:"column:famingmc;size:500;comment:发明名称"`
+	FAWENXLH       string     `gorm:"column:fawenxlh;size:100;comment:发文序列号"`
+	SHENQINGBH     string     `gorm:"column:shenqingbh;size:100;comment:申请编号"` // 申请号
+	SHENQINGR      *time.Time `gorm:"column:shenqingr;comment:申请日期"`           // 新增：申请日期
+	FAWENRQ        *time.Time `gorm:"column:fawenrq;comment:发文日期"`
+	DAFURQ         *time.Time `gorm:"column:dafurq;comment:答复日期"`
+	ReminderDate   *time.Time `gorm:"column:reminder_date;comment:提醒日期"`                                    // 修改：提醒日期
+	ReminderType   string     `gorm:"column:reminder_type;size:50;comment:提醒类型"`                            // 修改：提醒类型（缴费/答复）
+	NextFeeDueDays int        `gorm:"column:next_fee_due_days;comment:距离下一个缴费日天数" json:"next_fee_due_days"` // 新增：距离下一个缴费日天数
+	QIANMINGXX     string     `gorm:"column:qianmingxx;type:text;comment:签名信息"`
+	ZHUCEDM        string     `gorm:"column:zhucedm;size:100;comment:注册代码"`
+	XIAZAIRQ       string     `gorm:"column:xiazairq;size:100;comment:下载日期"`
+	XIAZAICS       string     `gorm:"column:xiazaics;size:100;comment:下载次数"`
+	ZHUANGTAI      string     `gorm:"column:zhuangtai;size:100;comment:状态"`
+	SHIFOUSC       string     `gorm:"column:shifousc;size:100;comment:是否删除"`
+	GongBuH        string     `gorm:"column:gongbuh;size:100;comment:公布号"`
+	GongBuR        string     `gorm:"column:gongbur;size:100;comment:公布日"`
+	JinRuSSR       string     `gorm:"column:jinrussr;size:100;comment:进入实审日"`
+	WaiGuanFLH     string     `gorm:"column:waiguanflh;size:100;comment:外观分类号"`
+	ShouQuanGGH    string     `gorm:"column:shouquanggh;size:100;comment:授权公告号"`
+	ShouQuanGGR    string     `gorm:"column:shouquanggr;size:100;comment:授权公告日"`
+	DaoChuZT       string     `gorm:"column:daochuzt;size:100;comment:导出状态"`
+	NEIBUBH        string     `gorm:"column:neibubh;size:100;comment:内部编号"`
+	ShouCiNFND     string     `gorm:"column:shoucinf_nd;size:20;comment:首次年费年度"`
+	QIANZHANGBJ    string     `gorm:"column:qianzhangbj;size:100;comment:签章标记"`
 
 	// XML文件路径信息
 	ListXMLPath       string `gorm:"column:list_xml_path;size:500;comment:list.xml文件路径"`

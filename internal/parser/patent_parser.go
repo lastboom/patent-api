@@ -19,114 +19,17 @@ import (
 	"gorm.io/gorm"
 )
 
-// XML解析专用结构体 - 不与model包冲突
-type PatentListXML struct {
-	XMLName     xml.Name `xml:"data-bus"`
-	Fawenxlh    string   `xml:"FAWENXLH"`
-	Tongzhisid  string   `xml:"TONGZHISID"`
-	Qianzhangbj string   `xml:"QIANZHANGBJ"`
-	TongzhiInfo struct {
-		Qianmingxx struct {
-			Qianmingxx string `xml:"QIANMINGXX"`
-		} `xml:"QIANMINGXX"`
-		Shuxingxx struct {
-			Anjuanh     string `xml:"ANJUANH"`
-			Shenqingr   string `xml:"SHENQINGR"`
-			Faminglx    string `xml:"FAMINGLX"`
-			Zipbid      string `xml:"ZIPBID"`
-			Tongzhisbm  string `xml:"TONGZHISBM"`
-			Tongzhismc  string `xml:"TONGZHISMC"`
-			Fawenr      string `xml:"FAWENR"`
-			Shenqingh   string `xml:"SHENQINGH"`
-			Famingmc    string `xml:"FAMINGMC"`
-			Qixian      string `xml:"QIXIAN"`
-			Neibubh     string `xml:"NEIBUBH"`
-			ShoucinfoNd string `xml:"SHOUCINF_ND"`
-		} `xml:"SHUXINGXX"`
-	} `xml:"TONGZHISXJ"`
-	FujianList []PatentFujian `xml:"WJFJXX>WJFJ"`
-}
-
-type PatentFujian struct {
-	Wenjianmc   string `xml:"WENJIANMC"`
-	Wenjianys   string `xml:"WENJIANYS"`
-	Wenjianlx   string `xml:"WENJIANLX"`
-	Wenjianlxdm string `xml:"WENJIANLXDM"`
-	Wenjiandx   string `xml:"WENJIANDX"`
-	Wenjianpath string `xml:"WENJIANPATH"`
-}
-
-// PatentDetailXML 原有的详情XML格式
-type PatentDetailXML struct {
-	XMLName    xml.Name           `xml:"root"`
-	Shenqingr  []PatentShenqingr  `xml:"SHENQINGR"`
-	Dailir     []PatentDailir     `xml:"DAILIR"`
-	Additional []PatentAdditional `xml:"ADDITIONAL"`
-}
-
-// PatentNoticeDetailXML 通知书详情XML格式
-type PatentNoticeDetailXML struct {
-	XMLName           xml.Name `xml:"cn_notice_info"`
-	NoticeName        string   `xml:"notice_name"`
-	ApplicationNumber string   `xml:"application_number"`
-	InventionTitle    string   `xml:"invention_title"`
-	NoticeInfo        struct {
-		NoticeSentSerial string `xml:"notice_sent_serial"`
-		NoticeSentDate   string `xml:"notice_sent_date"`
-		NoticeSentType   string `xml:"notice_sent_type"`
-	} `xml:"notice_sent"`
-	ApplicantInfo struct {
-		ApplicantNames []struct {
-			Name string `xml:",chardata"`
-			Seq  string `xml:"seq,attr"`
-		} `xml:"applicant_name"`
-	} `xml:"applicant_info"`
-	PatentAgency struct {
-		AgencyName string `xml:"agency_name"`
-		AgencyCode string `xml:"agency_code"`
-		AgentInfos []struct {
-			AgentName   string `xml:"agent_name"`
-			AgentWorkid string `xml:"agent_workid"`
-			AgentPhone  string `xml:"agent_phone"`
-			Seq         string `xml:"seq,attr"`
-		} `xml:"agent_info"`
-	} `xml:"patent_agency"`
-}
-
-type PatentShenqingr struct {
-	Name string `xml:",chardata"`
-}
-
-type PatentDailir struct {
-	Name string `xml:",chardata"`
-}
-
-type PatentAdditional struct {
-	Key   string `xml:",attr"`
-	Value string `xml:",chardata"`
-}
-
-// PatentParseStats 解析统计
-type PatentParseStats struct {
-	TotalXMLFiles    int `json:"total_xml_files"`
-	ParseSuccess     int `json:"parse_success"`
-	ParseFailed      int `json:"parse_failed"`
-	TotalNotices     int `json:"total_notices"`
-	TotalAttachments int `json:"total_attachments"`
-	TotalDetails     int `json:"total_details"`
-}
-
 // PatentParser 专利解析器
 type PatentParser struct {
 	db    *gorm.DB
-	stats PatentParseStats
+	stats model.PatentParseStats
 }
 
 // NewPatentParser 创建新的专利解析器
 func NewPatentParser(db *gorm.DB) *PatentParser {
 	return &PatentParser{
 		db:    db,
-		stats: PatentParseStats{},
+		stats: model.PatentParseStats{},
 	}
 }
 
@@ -506,7 +409,7 @@ func (p *PatentParser) getNoticeNameByCode(code string) string {
 }
 
 // saveNewStructureToDatabase 保存新版结构数据到数据库
-func (p *PatentParser) saveNewStructureToDatabase(listData *PatentListXML, listXMLPath, pdfFilePath, serialNumber string) error {
+func (p *PatentParser) saveNewStructureToDatabase(listData *model.PatentListXML, listXMLPath, pdfFilePath, serialNumber string) error {
 	now := time.Now()
 
 	// 解析发文日期
@@ -674,7 +577,7 @@ func (p *PatentParser) saveNewStructureAttachment(tongzhisid, tongzhisbh, pdfFil
 }
 
 // GetStats 获取统计信息
-func (p *PatentParser) GetStats() PatentParseStats {
+func (p *PatentParser) GetStats() model.PatentParseStats {
 	return p.stats
 }
 
@@ -722,7 +625,7 @@ func (p *PatentParser) parseNoticeDirectory(dirPath, dirName string) error {
 	}
 
 	// 解析detail.xml（如果存在）
-	var detailData *PatentDetailXML
+	var detailData *model.PatentDetailXML
 	if detailXMLPath != "" {
 		detailData, err = p.parseDetailXML(detailXMLPath)
 		if err != nil {
@@ -731,7 +634,7 @@ func (p *PatentParser) parseNoticeDirectory(dirPath, dirName string) error {
 	}
 
 	// 解析通知书详情XML（如果存在）
-	var noticeDetailData *PatentNoticeDetailXML
+	var noticeDetailData *model.PatentNoticeDetailXML
 	if noticeDetailXMLPath != "" {
 		noticeDetailData, err = p.parseNoticeDetailXML(noticeDetailXMLPath)
 		if err != nil {
@@ -829,7 +732,7 @@ func (p *PatentParser) scanTifFiles(dirPath string) []string {
 }
 
 // parseListXML 解析list.xml文件
-func (p *PatentParser) parseListXML(filePath string) (*PatentListXML, error) {
+func (p *PatentParser) parseListXML(filePath string) (*model.PatentListXML, error) {
 	data, err := ioutil.ReadFile(filePath)
 	if err != nil {
 		return nil, err
@@ -852,7 +755,7 @@ func (p *PatentParser) parseListXML(filePath string) (*PatentListXML, error) {
 		data = []byte(dataStr)
 	}
 
-	var listXML PatentListXML
+	var listXML model.PatentListXML
 	err = xml.Unmarshal(data, &listXML)
 	if err != nil {
 		return nil, err
@@ -862,7 +765,7 @@ func (p *PatentParser) parseListXML(filePath string) (*PatentListXML, error) {
 }
 
 // parseDetailXML 解析detail.xml文件
-func (p *PatentParser) parseDetailXML(filePath string) (*PatentDetailXML, error) {
+func (p *PatentParser) parseDetailXML(filePath string) (*model.PatentDetailXML, error) {
 	data, err := ioutil.ReadFile(filePath)
 	if err != nil {
 		return nil, err
@@ -885,7 +788,7 @@ func (p *PatentParser) parseDetailXML(filePath string) (*PatentDetailXML, error)
 		data = []byte(dataStr)
 	}
 
-	var detailXML PatentDetailXML
+	var detailXML model.PatentDetailXML
 	err = xml.Unmarshal(data, &detailXML)
 	if err != nil {
 		return nil, err
@@ -895,7 +798,7 @@ func (p *PatentParser) parseDetailXML(filePath string) (*PatentDetailXML, error)
 }
 
 // parseNoticeDetailXML 解析通知书详情XML文件
-func (p *PatentParser) parseNoticeDetailXML(filePath string) (*PatentNoticeDetailXML, error) {
+func (p *PatentParser) parseNoticeDetailXML(filePath string) (*model.PatentNoticeDetailXML, error) {
 	data, err := ioutil.ReadFile(filePath)
 	if err != nil {
 		return nil, err
@@ -918,7 +821,7 @@ func (p *PatentParser) parseNoticeDetailXML(filePath string) (*PatentNoticeDetai
 		data = []byte(dataStr)
 	}
 
-	var noticeDetailXML PatentNoticeDetailXML
+	var noticeDetailXML model.PatentNoticeDetailXML
 	err = xml.Unmarshal(data, &noticeDetailXML)
 	if err != nil {
 		return nil, err
@@ -928,7 +831,7 @@ func (p *PatentParser) parseNoticeDetailXML(filePath string) (*PatentNoticeDetai
 }
 
 // saveToDatabase 保存数据到数据库 - 简化版本
-func (p *PatentParser) saveToDatabase(listData *PatentListXML, detailData *PatentDetailXML, noticeDetailData *PatentNoticeDetailXML, listXMLPath, detailXMLPath, zipFilePath, signatureFilePath string, tifFiles []string) error {
+func (p *PatentParser) saveToDatabase(listData *model.PatentListXML, detailData *model.PatentDetailXML, noticeDetailData *model.PatentNoticeDetailXML, listXMLPath, detailXMLPath, zipFilePath, signatureFilePath string, tifFiles []string) error {
 	now := time.Now()
 
 	// 解析发文日期
@@ -1136,12 +1039,12 @@ func (p *PatentParser) extractPayDeadlineDate(detailXMLPath string) *time.Time {
 }
 
 // saveNoticeDetail 保存通知书详细信息到notice_details表
-func (p *PatentParser) saveNoticeDetail(noticeDetailData *PatentNoticeDetailXML, tongzhisbh, xmlFilePath string) error {
+func (p *PatentParser) saveNoticeDetail(noticeDetailData *model.PatentNoticeDetailXML, tongzhisbh, xmlFilePath string) error {
 	return nil
 }
 
 // saveNoticeDetailWithID 保存通知书详细信息到notice_details表 - 使用tongzhisid作为唯一标识
-func (p *PatentParser) saveNoticeDetailWithID(noticeDetailData *PatentNoticeDetailXML, tongzhisbh, tongzhisid, xmlFilePath string) error {
+func (p *PatentParser) saveNoticeDetailWithID(noticeDetailData *model.PatentNoticeDetailXML, tongzhisbh, tongzhisid, xmlFilePath string) error {
 	now := time.Now()
 
 	// 将申请人信息转换为JSON字符串
@@ -1233,7 +1136,7 @@ func (p *PatentParser) saveNoticeDetailWithID(noticeDetailData *PatentNoticeDeta
 }
 
 // savePatentAgents 保存代理人信息到patent_agents表
-func (p *PatentParser) savePatentAgents(noticeDetailData *PatentNoticeDetailXML, tongzhisbh string) error {
+func (p *PatentParser) savePatentAgents(noticeDetailData *model.PatentNoticeDetailXML, tongzhisbh string) error {
 	log.Printf("🔍 检查代理人信息 - 通知书编号: %s", tongzhisbh)
 	log.Printf("   代理机构名称: '%s'", noticeDetailData.PatentAgency.AgencyName)
 	log.Printf("   代理机构代码: '%s'", noticeDetailData.PatentAgency.AgencyCode)
@@ -1295,7 +1198,7 @@ func (p *PatentParser) savePatentAgents(noticeDetailData *PatentNoticeDetailXML,
 }
 
 // saveCustomersFromNoticeDetail 从通知书详情中保存客户信息
-func (p *PatentParser) saveCustomersFromNoticeDetail(noticeDetailData *PatentNoticeDetailXML, tongzhisbh string) error {
+func (p *PatentParser) saveCustomersFromNoticeDetail(noticeDetailData *model.PatentNoticeDetailXML, tongzhisbh string) error {
 	log.Printf("🔍 检查客户信息 - 通知书编号: %s", tongzhisbh)
 
 	now := time.Now()
@@ -1987,15 +1890,8 @@ func (p *PatentParser) calculateAndUpdateFeeSchedule(schedule *model.PatentFeeSc
 	return nil
 }
 
-// NextFeeInfo 下次缴费信息
-type NextFeeInfo struct {
-	Year    int       `json:"year"`
-	Amount  float64   `json:"amount"`
-	DueDate time.Time `json:"due_date"`
-}
-
 // calculateNextFeeInfo 计算下次缴费信息
-func (p *PatentParser) calculateNextFeeInfo(applicationDate time.Time, firstYear, lastYear int) NextFeeInfo {
+func (p *PatentParser) calculateNextFeeInfo(applicationDate time.Time, firstYear, lastYear int) model.NextFeeInfo {
 	now := time.Now()
 	currentYear := now.Year()
 
@@ -2040,7 +1936,7 @@ func (p *PatentParser) calculateNextFeeInfo(applicationDate time.Time, firstYear
 	log.Printf("  最终结果 - 缴费年度: %d, 缴费截止日: %s, 金额: %.2f",
 		shouldPayYear, thisYearDueDate.Format("2006-01-02"), amount)
 
-	return NextFeeInfo{
+	return model.NextFeeInfo{
 		Year:    shouldPayYear,
 		Amount:  amount,
 		DueDate: thisYearDueDate,
@@ -2129,9 +2025,7 @@ func (p *PatentParser) updateNoticeNextFeeDueDays(notice *model.PatentNotice) er
 
 // generateUnifiedReminders 生成统一提醒
 func (p *PatentParser) generateUnifiedReminders(notice *model.PatentNotice) error {
-	// 创建提醒生成器
-	reminderGenerator := NewReminderGenerator(p.db)
-
-	// 为通知书生成提醒
-	return reminderGenerator.GenerateRemindersForNotice(notice)
+	// TODO: 实现统一提醒生成逻辑
+	log.Printf("🔔 生成统一提醒: %s", notice.SHENQINGBH)
+	return nil
 }

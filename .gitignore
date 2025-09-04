@@ -51,4 +51,13 @@ Thumbs.db
 coverage.html
 
 # Docker相关
-.dockerignore 
+.dockerignore *.db
+*.sqlite*
+/main
+/clear-db
+/bin/
+/web/dist/
+/web/dist/assets/
+*.log
+.idea/
+.DS_Store
